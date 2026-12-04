@@ -12,6 +12,24 @@ DeepSeek Harness adapter is an independently maintained community plugin.
 
 [Download v1.0.5 source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.0.5.zip) · [Install in DeepSeek Harness](docs/install-dsh.md) · [Offline indicator example](examples/sleep-indicator.html) · [Latest release](https://github.com/Cliping2077/somnia/releases/latest) · [简体中文](README.zh.md)
 
+## LoCoMo pilot with the DeepSeek API
+
+| Context supplied to `deepseek-flash` | QA exact match | Mean QA tokens / question | Mean end-to-end tokens / question |
+| --- | ---: | ---: | ---: |
+| No memory | 0/12 (0.0%) | 49 | 49 |
+| Append-only full transcript | 5/12 (41.7%) | 25,394 | 25,394 |
+| Somnia consolidated memory + retrieved excerpts | 3/12 (25.0%) | 924 | 2,004 |
+
+On these 12 questions across three conversations, Somnia used **92.1% fewer
+end-to-end tokens** than appending the full transcript and answered two fewer
+questions correctly. The end-to-end column amortizes three Somnia consolidation
+calls over the 12 questions. Scores use normalized exact match and are specific
+to this small pilot. [Measured token totals and sample IDs](eval/results/deepseek-locomo-pilot.json)
+
+Use the LoCoMo download command printed by `node eval/fetch-datasets.mjs` and
+set `DEEPSEEK_API_KEY` in your environment. Run the 39-request pilot from the
+current default branch checkout with `node eval/deepseek-pilot.mjs --run --max-usd 0.45`.
+
 ## What a nap does
 
 1. **Replay** — read the episodic buffer and score each episode for salience

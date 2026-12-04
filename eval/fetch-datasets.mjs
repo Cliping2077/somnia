@@ -3,12 +3,13 @@
 // The five verification suites in this repository run without them; the dataset-backed evals skip.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const root = fileURLToPath(new URL('..', import.meta.url))
 const wanted = [
   {
     file: join(root, 'eval', 'locomo10.json'),
-    url: 'https://github.com/snap-research/locomo/raw/main/data/locomo10.json',
+    url: 'https://raw.githubusercontent.com/snap-research/locomo/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json',
     note: 'LoCoMo (ACL 2024), snap-research/locomo',
   },
   {

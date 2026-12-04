@@ -8,6 +8,18 @@ Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片
 
 [下载 v1.0.5 源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.0.5.zip) · [安装到 DeepSeek Harness](docs/install-dsh.md) · [离线指示器示例](examples/sleep-indicator.html#zh) · [最新发布](https://github.com/Cliping2077/somnia/releases/latest) · [English](README.md)
 
+## DeepSeek API 实测（LoCoMo 小样本）
+
+| 提供给 `deepseek-flash` 的上下文 | 问答精确匹配 | 平均问答 tokens / 题 | 平均端到端 tokens / 题 |
+| --- | ---: | ---: | ---: |
+| 无记忆 | 0/12（0.0%） | 49 | 49 |
+| 纯追加完整对话 | 5/12（41.7%） | 25,394 | 25,394 |
+| Somnia 睡眠巩固记忆＋检索片段 | 3/12（25.0%） | 924 | 2,004 |
+
+在这三段对话的 12 道题上，Somnia 比完整追加少用 **92.1% 的端到端 tokens**，少答对 2 题。端到端用量计入 3 次睡眠巩固调用，均摊到 12 题。准确率采用归一化精确匹配，仅反映这组小样本。[实测用量与样本编号](eval/results/deepseek-locomo-pilot.json)
+
+在当前默认分支的源码目录中运行 `node eval/fetch-datasets.mjs`，按输出的命令下载 LoCoMo，并设置环境变量 `DEEPSEEK_API_KEY`。执行 `node eval/deepseek-pilot.mjs --run --max-usd 0.45` 复现这 39 次请求。
+
 ## 一次打盹做什么
 
 1. **Replay**：读情节缓冲，按显著性打分（显式要求、重复行为、纠正、决定）。
