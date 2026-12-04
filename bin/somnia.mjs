@@ -9,6 +9,7 @@
  *   somnia restore <name>
  *   somnia report
  *   somnia config --minutes 10
+ *   somnia sync-rules --scope project [--out AGENTS.md]
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -57,6 +58,15 @@ try {
     case 'report': {
       const file = path.join(dir, 'dream-report.md')
       console.log(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'no dream report yet')
+      break
+    }
+    case 'sync-rules': {
+      const outFile = option('--out', 'AGENTS.md')
+      const scope = option('--scope')
+      if (!scope?.trim() || scope.startsWith('--') || !['AGENTS.md', 'CLAUDE.md'].includes(outFile)) {
+        throw new Error('usage: somnia sync-rules --scope project [--out AGENTS.md|CLAUDE.md]')
+      }
+      console.log(JSON.stringify(somnia.syncRules({ file: outFile, scope }), null, 2))
       break
     }
     case 'config': {

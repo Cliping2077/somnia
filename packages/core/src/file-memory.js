@@ -2,10 +2,10 @@
  * A `MEMORY.md` index and one Markdown file per Somnia memory record.
  *
  * The layout follows Claude Code's documented auto-memory format. Each record can be
- * inspected, edited, or deleted on disk. Edits are authoritative on the next load.
+ * inspected, edited, or deleted on disk. Edits and deletions are authoritative on the next load.
  * See docs/adoption/memory.md.
  */
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
@@ -20,15 +20,22 @@ export function slugOf(entry) {
   return base + '-' + id + '.md'
 }
 
+function cleanField(value) {
+  return String(value ?? '').replace(/\r?\n/g, ' ').replace(/\s·\s/g, ' - ').trim()
+}
+
 function scopeBlock(scope) {
   if (!scope) return '(scope unconfirmed)'
-  const parts = ['object: ' + scope.object]
-  if (scope.situation) parts.push('situation: ' + scope.situation)
-  if (scope.excludes) parts.push('excludes: ' + scope.excludes)
+  const parts = ['object: ' + cleanField(scope.object)]
+  if (scope.situation) parts.push('situation: ' + cleanField(scope.situation))
+  if (scope.excludes) parts.push('excludes: ' + cleanField(scope.excludes))
   return parts.join(' · ')
 }
 
 export function renderEntryFile(entry) {
+  const cleanCues = Array.isArray(entry.cues)
+    ? entry.cues.map((c) => String(c).replace(/[\r\n]+/g, ' ').trim()).filter((c) => c.length > 0)
+    : []
   const lines = [
     '---',
     'id: ' + entry.id,
@@ -36,8 +43,9 @@ export function renderEntryFile(entry) {
     'confidence: ' + String(entry.confidence ?? 0.6),
     'status: ' + String(entry.status || 'foreground'),
     'scope: ' + scopeBlock(entry.scope),
-    ...(entry.subject ? ['subject: ' + entry.subject] : []),
-    ...(entry.source && entry.source.quote ? ['quote: ' + String(entry.source.quote).replace(/\n/g, ' ')] : []),
+    ...(entry.subject ? ['subject: ' + String(entry.subject).replace(/\r?\n/g, ' ').trim()] : []),
+    ...(cleanCues.length > 0 ? ['cues: ' + JSON.stringify(cleanCues)] : []),
+    ...(entry.source && entry.source.quote ? ['quote: ' + String(entry.source.quote).replace(/\r?\n/g, ' ')] : []),
     ...(entry.source && Array.isArray(entry.source.episodes) && entry.source.episodes.length > 0
       ? ['episodes: ' + entry.source.episodes.join(', ')]
       : []),
@@ -94,7 +102,8 @@ export function writeFileMemory(dir, entries) {
 
 /** @returns the index body, or empty string when the store has not been written yet. */
 export function readIndex(dir) {
-  try { return readFileSync(join(dir, INDEX), 'utf8') } catch { return '' }
+  const file = join(dir, INDEX)
+  try { return lstatSync(file).isFile() ? readFileSync(file, 'utf8') : '' } catch { return '' }
 }
 
 /** @returns the entry files present on disk, for auditing a write. */
@@ -127,12 +136,18 @@ export function parseEntryFile(name, body) {
     else if (part.startsWith('excludes: ')) scope.excludes = part.slice(10).trim()
   }
   const episodes = (meta.get('episodes') || '').split(',').map((value) => value.trim()).filter((value) => value.length > 0)
+  const rawCues = meta.get('cues') || ''
+  let cueValues
+  try { cueValues = JSON.parse(rawCues) } catch { /* older files used delimiters */ }
+  if (!Array.isArray(cueValues)) cueValues = rawCues.split(rawCues.includes('|') ? '|' : ',')
+  const cues = cueValues.filter((value) => typeof value === 'string').map((value) => value.trim()).filter(Boolean)
   return {
     id: meta.get('id') || name.replace(/\.md$/, ''),
     section: meta.get('section') || 'notes',
     confidence: Number(meta.get('confidence')) || 0.6,
     status: meta.get('status') === 'background' ? 'background' : 'foreground',
     subject: meta.get('subject') || undefined,
+    ...(cues.length > 0 ? { cues } : {}),
     scope: scope.object.length > 0 ? scope : undefined,
     source: { episodes, quote: meta.get('quote') || '' },
     text,
@@ -142,10 +157,7 @@ export function parseEntryFile(name, body) {
 /** Read every entry file on disk; a user edit here is authoritative. */
 export function readFileEntries(dir) {
   const out = []
-  let names = []
-  try { names = readdirSync(dir) } catch { return out }
-  for (const name of names) {
-    if (!FILE_PATTERN.test(name)) continue
+  for (const name of listEntryFiles(dir)) {
     let body = ''
     try { body = readFileSync(join(dir, name), 'utf8') } catch { continue }
     const parsed = parseEntryFile(name, body)

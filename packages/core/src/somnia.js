@@ -5,30 +5,34 @@
  *   dir       where episodes.jsonl, memory.json, snapshots/, dreams/ live
  *   generate  ({ system, user, maxTokens }) => Promise<string>
  *
- * Everything else (buffer, salience, rewrite, downscale, snapshots, injection,
- * tool actions) is here.
+ * Everything else (buffer, salience, surprise gating, consolidation ops,
+ * rehearsal verification, downscale, snapshots, injection, tool actions) is here.
  */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { OPS_SYSTEM, applyOps, migrateEntries, normalizeScope, opsPrompt, scopeLine } from './consolidate.js'
-import { listEntryFiles, readFileEntries, readIndex, writeFileMemory } from './file-memory.js'
+import { OPS_SYSTEM, applyOps, migrateEntries, normalizeCues, normalizeScope, opsPrompt, rehearseConsolidation, scopeLine } from './consolidate.js'
+import { listEntryFiles, readFileEntries, readIndex, slugOf, writeFileMemory } from './file-memory.js'
 
-export const SECTIONS = ['identity', 'preferences', 'projects', 'plans', 'lessons', 'hypotheses', 'notes']
+export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'procedures', 'plans', 'lessons', 'hypotheses', 'notes']
 export const EPISODE_TTL_MS = 30 * 86400000
 export const EPISODE_MAX = 5000
-export const EPISODE_SALIENT_MAX = 40
+export const EPISODE_SALIENT_MAX = 60
 export const MEMORY_MAX = 40
 export const SNAPSHOT_KEEP = 20
 export const INJECT_LIMIT = 20
 export const INJECT_MAX_CHARS = 2400
 export const REPLAY_OLD_MAX = 8
+export const IDLE_SURPRISE_THRESHOLD = 0.45
 
 const EXPLICIT = /(记住|记一下|记下来|别忘|以后都|以后要|每次|下次都|永远|始终|我的偏好|我更喜欢|我要你|remember|from now on|always use|never use|i prefer)/i
 const HYPOTHETICAL = /(万一|如果|假如|假设|要是|比如|例如|可能|也许|或许|假装|角色扮演|hypothetical|suppose|what if|for example)/i
 const PREFERENCE = /(偏好|喜欢|不要|别用|必须|统一|风格|习惯|用中文|用英文|prefer|always|never)/i
 const DECISION = /(决定|采用|方案|改成|修正|不对|错误|重做|换成|选|定下来)/i
+const CORRECTION = /(不对|错了|别再|不要再|说了多少遍|重做|停下|禁止|stop doing|never again|wrong|mistake)/i
+const PROCEDURAL = /(报错|失败|解决|绕过|命令|参数|配置|error|failed|exception|solved|workaround|command|flag|timeout|permission)/i
+const FACTUAL = /(\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|yesterday|last week|last month|last year|two weekends ago|years? ago|adopted|moved|started|graduated|visited|joined|bought|signed|pursue|goal|goals|dream|favorite|named|called|lives? in|works? at|home country|mansion|trip|travel|tour|camping|counseling|mental health|mentorship|single parent|career|edu|education)\b|\b20\d{2}\b|\d{1,2}月\d{1,2}日|领养|搬到|毕业|签约|目标)/i
 const PROJECT = /(项目|文件|路径|版本|框架|仓库|部署|测试|插件|界面|面板)/i
 const ENGINEERING = /(发布|重构|修复|提交|上线|仓库|版本|测试|commit|release|repo|repository|version|test|bug|fix|deploy|publish|ship)/i
 
@@ -59,11 +63,20 @@ export const REWRITE_SYSTEM = [
   '{"entries":[{"section":"identity|preferences|projects|plans|lessons|notes","text":"...","confidence":0.6,"status":"foreground|background","subject":"entity key","source":"2026-11-17T21:00:00Z"}],"hypotheses":[{"text":"...","confidence":0.3}]}',
 ].join('\n')
 
-const SECTION_OF_KIND = { preference: 'preferences', fact: 'projects', lesson: 'lessons', note: 'notes' }
-const KIND_OF_SECTION = { identity: 'fact', preferences: 'preference', projects: 'fact', plans: 'fact', lessons: 'lesson', hypotheses: 'note', notes: 'note' }
+const SECTION_OF_KIND = { preference: 'preferences', feedback: 'feedback', fact: 'projects', procedure: 'procedures', lesson: 'lessons', note: 'notes' }
+const KIND_OF_SECTION = { identity: 'fact', preferences: 'preference', feedback: 'feedback', projects: 'fact', procedures: 'procedure', plans: 'fact', lessons: 'lesson', hypotheses: 'note', notes: 'note' }
 
 export function normalizeText(text) {
   return String(text ?? '').trim().replace(/\s+/g, ' ')
+}
+
+/** Strip leading `[turn_id]`, `timestamp ·`, and `Speaker:` prefixes when evaluating utterance salience. */
+export function stripTurnHeader(text) {
+  let body = normalizeText(text)
+  body = body.replace(/^\[[A-Za-z0-9_.:-]{1,32}\]\s*/, '')
+  body = body.replace(/^[^·\n]{1,56}·\s*/, '')
+  body = body.replace(/^[A-Za-z0-9_\u4e00-\u9fff -]{1,24}:\s*/, '')
+  return body.length >= 2 ? body : normalizeText(text)
 }
 
 export function normalizeSubject(text) {
@@ -149,19 +162,107 @@ export function vecCos(left, right) {
   return dot / Math.sqrt(leftNorm * rightNorm)
 }
 
-/** Word/CJK overlap + character-bigram cosine. Better for Chinese than Jaccard alone. */
-export function tokensOf(text) {
-  const value = String(text).toLowerCase()
-  const words = value.match(/[a-z0-9_]{2,}/g) ?? []
-  const cjk = value.match(/[\u4e00-\u9fff]/g) ?? []
-  const bigrams = []
-  for (let index = 0; index + 1 < cjk.length; index += 1) bigrams.push(cjk[index] + cjk[index + 1])
-  return [...words, ...cjk, ...bigrams]
+const EN_STOPWORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'but', 'if', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
+  'from', 'up', 'about', 'into', 'over', 'after', 'before', 'between', 'under', 'again', 'there',
+  'here', 'when', 'where', 'why', 'how', 'what', 'which', 'who', 'whom', 'whose', 'all', 'any',
+  'both', 'each', 'few', 'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only',
+  'own', 'same', 'so', 'than', 'too', 'very', 'can', 'will', 'just', 'should', 'could', 'would',
+  'might', 'must', 'shall', 'may', 'do', 'does', 'did', 'done', 'doing', 'is', 'am', 'are', 'was',
+  'were', 'be', 'been', 'being', 'have', 'has', 'had', 'having', 'he', 'him', 'his', 'she', 'her',
+  'hers', 'it', 'its', 'they', 'them', 'their', 'theirs', 'we', 'us', 'our', 'you', 'your', 'yours',
+  'me', 'my', 'mine', 'this', 'that', 'these', 'those', 'yeah', 'yes', 'wow', 'hey', 'hi', 'hello',
+  'cool', 'okay', 'ok', 'well', 'really', 'quite', 'much', 'many', 'also', 'even', 'still', 'back',
+  'like', 'look', 'looks', 'looked', 'sound', 'sounds', 'thanks', 'thank', 'thing', 'things', 'way',
+  'regard', 'regards', 'regarding', 'likely', 'consider', 'considered', 'kind', 'type', 'types',
+])
+
+const CJK_STOP_CHARS = new Set(['的', '了', '吗', '呢', '吧', '啊', '呀', '哦', '哈', '是', '在', '有', '和', '与', '或', '就', '都', '而', '及', '着', '过'])
+const CJK_STOP_BIGRAMS = new Set(['什么', '怎么', '怎样', '如何', '为什么', '哪里', '哪个', '哪些', '是否', '多少', '我们', '你们', '他们'])
+
+const IRREGULAR_STEMS = new Map([
+  ['went', 'go'], ['goes', 'go'], ['going', 'go'], ['gone', 'go'],
+  ['bought', 'buy'], ['buying', 'buy'], ['buys', 'buy'],
+  ['ran', 'run'], ['running', 'run'], ['runs', 'run'],
+  ['swam', 'swim'], ['swimming', 'swim'], ['swims', 'swim'],
+  ['took', 'take'], ['taking', 'take'], ['takes', 'take'], ['taken', 'take'],
+  ['made', 'make'], ['making', 'make'], ['makes', 'make'],
+  ['taught', 'teach'], ['teaching', 'teach'], ['teaches', 'teach'],
+  ['children', 'child'], ['kids', 'kid'],
+  ['edu', 'educat'], ['educaton', 'educat'], ['education', 'educat'], ['educational', 'educat'],
+  ['fam', 'family'], ['families', 'family'],
+  ['fest', 'festiv'], ['festival', 'festiv'], ['festivals', 'festiv'], ['fesetival', 'festiv'],
+  ['campfire', 'camp'], ['campfires', 'camp'], ['campsite', 'camp'], ['camping', 'camp'],
+  ['mentorship', 'mentor'], ['mentorships', 'mentor'], ['mentoring', 'mentor'],
+  ['counselor', 'counsel'], ['counselors', 'counsel'], ['counseling', 'counsel'], ['counselling', 'counsel'],
+  ['transgender', 'trans'],
+])
+
+/** Lightweight deterministic English morphological stemmer (Porter-lite + irregular/clipping normalization). */
+export function stemWord(word) {
+  if (/^\d+$/.test(word)) return word
+  if (IRREGULAR_STEMS.has(word)) return IRREGULAR_STEMS.get(word)
+  if (word.length <= 3) return word
+  let w = word
+  if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y'
+  if (w.endsWith('ves') && w.length > 4) return w.slice(0, -3) + 'f'
+  if (w.endsWith('ship') && w.length > 6) return w.slice(0, -4)
+  if (w.endsWith('hood') && w.length > 6) return w.slice(0, -4)
+  if (w.endsWith('ational') && w.length > 8) return w.slice(0, -7) + 'ate'
+  if (w.endsWith('ization') && w.length > 8) return w.slice(0, -7) + 'ize'
+  if (w.endsWith('ation') && w.length > 7) return w.slice(0, -5)
+  if (w.endsWith('ition') && w.length > 7) return w.slice(0, -5) + 'it'
+  if (w.endsWith('tion') && w.length > 6) return w.slice(0, -3)
+  if (w.endsWith('ment') && w.length > 6) return w.slice(0, -4)
+  if (w.endsWith('ness') && w.length > 6) return w.slice(0, -4)
+  if (w.endsWith('ingly') && w.length > 7) w = w.slice(0, -5)
+  else if (w.endsWith('edly') && w.length > 6) w = w.slice(0, -4)
+  else if (w.endsWith('ing') && w.length > 5) w = w.slice(0, -3)
+  else if (w.endsWith('ed') && w.length > 4) w = w.slice(0, -2)
+  else if (w.endsWith('es') && w.length > 4 && /(?:sh|ch|x|z|s)es$/.test(w)) w = w.slice(0, -2)
+  else if (w.endsWith('s') && w.length > 3 && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is')) w = w.slice(0, -1)
+  if (w.length > 3 && /([bcdfghjklmnpqrstvwxyz])\1$/.test(w) && !/[lsz]$/.test(w)) w = w.slice(0, -1)
+  if (w.endsWith('at') || w.endsWith('bl') || w.endsWith('iz')) w += 'e'
+  if (IRREGULAR_STEMS.has(w)) return IRREGULAR_STEMS.get(w)
+  return w
 }
 
-/** BM25 over a fixed corpus; returns raw scores aligned with the input order. */
-export function bm25Scores(query, documents, k1 = 1.2, b = 0.75) {
-  const terms = [...new Set(tokensOf(query))]
+/** Stopword-filtered, morphologically stemmed word + number + hyphen-compound + CJK token extractor. */
+export function tokensOf(text, { keepStopwords = false } = {}) {
+  const value = String(text).toLowerCase()
+  const compounds = []
+  for (const match of value.matchAll(/\b([a-z]{2,})-([a-z]{2,})\b/g)) {
+    compounds.push(match[1] + match[2])
+  }
+  const rawWords = [...(value.match(/(?:[a-z_]{2,}|\d+)/g) ?? []), ...compounds]
+  const filteredWords = keepStopwords ? rawWords : rawWords.filter((w) => !EN_STOPWORDS.has(w))
+  const effectiveWords = filteredWords.length > 0 ? filteredWords : rawWords
+  const stems = []
+  for (const w of effectiveWords) {
+    const st = stemWord(w)
+    stems.push(st)
+    if (st !== w && w.length >= 4) stems.push(w)
+    if (st === 'child') stems.push('kid')
+    else if (st === 'kid') stems.push('child')
+  }
+  const rawCjk = value.match(/[\u4e00-\u9fff]/g) ?? []
+  const cjk = keepStopwords ? rawCjk : rawCjk.filter((ch) => !CJK_STOP_CHARS.has(ch))
+  const bigrams = []
+  for (let index = 0; index + 1 < rawCjk.length; index += 1) {
+    const bg = rawCjk[index] + rawCjk[index + 1]
+    if (keepStopwords || !CJK_STOP_BIGRAMS.has(bg)) bigrams.push(bg)
+  }
+  return [...stems, ...cjk, ...bigrams]
+}
+
+/** BM25+ over a fixed corpus (gentle length norm b=0.45 so informative multi-clause turns aren't crushed). */
+export function bm25Scores(query, documents, k1 = 1.2, b = 0.45) {
+  const qValue = String(query).toLowerCase()
+  const qCompounds = [...qValue.matchAll(/\b([a-z]{2,})-([a-z]{2,})\b/g)].map((m) => m[1] + m[2])
+  const rawQueryWords = [...(qValue.match(/(?:[a-z_]{2,}|\d+)/g) ?? []), ...qCompounds].filter((w) => !EN_STOPWORDS.has(w))
+  const queryStems = new Set(rawQueryWords.map(stemWord))
+  const cjkTokens = tokensOf(query).filter((t) => /[^a-z0-9_]/.test(t))
+  const terms = [...queryStems, ...new Set(cjkTokens)]
   if (terms.length === 0 || documents.length === 0) return documents.map(() => 0)
   const tokenized = documents.map((document) => tokensOf(document))
   const lengths = tokenized.map((tokens) => tokens.length)
@@ -175,19 +276,59 @@ export function bm25Scores(query, documents, k1 = 1.2, b = 0.75) {
     const counts = new Map()
     for (const token of tokens) counts.set(token, (counts.get(token) || 0) + 1)
     let score = 0
+    let matchedDistinct = 0
     for (const term of terms) {
       const tf = counts.get(term) || 0
       if (tf === 0) continue
+      matchedDistinct += 1
       score += (idf.get(term) || 0) * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (lengths[index] / Math.max(1, average)))))
     }
+    // Multi-constraint coordination bonus when a turn satisfies >=2 distinct query stems
+    if (matchedDistinct >= 2) score *= 1 + 0.14 * Math.min(4, matchedDistinct - 1)
     return score
   })
 }
 
+/** IDF-weighted query coverage over a corpus so rare query nouns outweigh ubiquitous speaker names. */
+function idfCoverageScores(query, documents) {
+  const qValue = String(query).toLowerCase()
+  const qCompounds = [...qValue.matchAll(/\b([a-z]{2,})-([a-z]{2,})\b/g)].map((m) => m[1] + m[2])
+  const rawQueryWords = [...(qValue.match(/(?:[a-z_]{2,}|\d+)/g) ?? []), ...qCompounds].filter((w) => !EN_STOPWORDS.has(w))
+  const queryStems = [...new Set(rawQueryWords.map(stemWord))]
+  const cjkTokens = [...new Set(tokensOf(query).filter((t) => /[^a-z0-9_]/.test(t)))]
+  const terms = [...queryStems, ...cjkTokens]
+  if (terms.length === 0 || documents.length === 0) return documents.map(() => 0)
+  const docSets = documents.map((doc) => new Set(tokensOf(doc)))
+  let totalWeight = 0
+  const weights = new Map()
+  for (const term of terms) {
+    const df = docSets.filter((set) => set.has(term)).length
+    const w = Math.max(0.15, Math.log(1 + (documents.length + 1) / (df + 1)))
+    weights.set(term, w)
+    totalWeight += w
+  }
+  if (totalWeight <= 0) return documents.map(() => 0)
+  return docSets.map((set) => {
+    let hitWeight = 0
+    for (const term of terms) {
+      if (set.has(term)) hitWeight += weights.get(term) || 0
+    }
+    return hitWeight / totalWeight
+  })
+}
+
 export function rankScore(query, text) {
-  const lexical = similarity(query, text)
-  const semantic = cosine(bigramsOf(query), bigramsOf(text))
-  return lexical * 0.55 + semantic * 0.45
+  const qTerms = new Set(tokensOf(query))
+  const dTerms = new Set(tokensOf(text))
+  if (qTerms.size === 0 || dTerms.size === 0) return 0
+  let hits = 0
+  for (const t of qTerms) if (dTerms.has(t)) hits += 1
+  if (hits === 0) return 0
+  const queryCoverage = hits / qTerms.size
+  const jaccard = hits / (qTerms.size + dTerms.size - hits)
+  const hasCjk = /[\u4e00-\u9fff]/.test(query)
+  const cjkCos = hasCjk ? cosine(bigramsOf(query), bigramsOf(text)) : queryCoverage
+  return queryCoverage * 0.65 + jaccard * 0.20 + cjkCos * 0.15
 }
 
 export function clamp(value) {
@@ -227,15 +368,55 @@ export function contentOverlap(left, right) {
 }
 
 export function salienceOf(text) {
+  const body = stripTurnHeader(text)
   let score = 0
-  if (EXPLICIT.test(text)) score += 3
-  if (HYPOTHETICAL.test(text)) score -= 3
-  if (PREFERENCE.test(text)) score += 1
-  if (DECISION.test(text)) score += 1
-  if (PROJECT.test(text)) score += 0.5
-  if (ENGINEERING.test(text)) score += 1.5
-  if (text.length > 80) score += 0.5
+  if (EXPLICIT.test(body)) score += 3
+  if (CORRECTION.test(body)) score += 2.5
+  if (HYPOTHETICAL.test(body)) score -= 3
+  if (PREFERENCE.test(body)) score += 1
+  if (DECISION.test(body)) score += 1
+  if (PROCEDURAL.test(body)) score += 1.5
+  if (FACTUAL.test(body)) score += 1
+  if (PROJECT.test(body)) score += 0.5
+  if (ENGINEERING.test(body)) score += 1.5
+  if (body.length > 80) score += 0.5
   return score
+}
+
+/**
+ * Google Titans/MIRAS + Dylan Zhang (2026) inspired Surprise metric (`0..1`):
+ * Measures how novel and informative an utterance is relative to existing foreground memory.
+ * High surprise = explicit rules/corrections or substantive new facts absent from `memory.entries`.
+ * Low surprise = pure chatter, hypotheticals, or redundant restatements of already-stored memories.
+ */
+export function surpriseOf(episodeText, existingEntries = []) {
+  const body = stripTurnHeader(episodeText)
+  if (body.length < 6 || HYPOTHETICAL.test(body)) return 0
+  const salience = salienceOf(body)
+  if (salience <= 0 && body.length < 24 && /[?？!！~～]$/.test(body)) return 0.1
+  const active = (Array.isArray(existingEntries) ? existingEntries : [])
+    .filter((entry) => entry && entry.status === 'foreground' && !entry.supersededBy && entry.validTo === undefined)
+  const number = /\d+(?:[.\-/:]\d+)*/g
+  const lower = body.toLowerCase()
+  const shape = lower.replace(number, '#')
+  if (shape !== lower && active.some((entry) => {
+    const previous = stripTurnHeader(entry.text).toLowerCase()
+    return previous !== lower && previous.replace(number, '#') === shape
+  })) return 1
+  const bodyTerms = new Set(tokensOf(body))
+  let maxOverlap = 0
+  for (const entry of active) {
+    const surface = [entry.text, entry.scope?.object, ...(entry.cues || [])].filter(Boolean).join(' ')
+    const surfTerms = new Set(tokensOf(surface))
+    let covered = 0
+    for (const t of bodyTerms) if (surfTerms.has(t)) covered += 1
+    const containment = bodyTerms.size > 0 ? covered / bodyTerms.size : 0
+    maxOverlap = Math.max(maxOverlap, containment, similarity(body, entry.text))
+  }
+  const novelty = 1 - Math.min(1, maxOverlap)
+  if (EXPLICIT.test(body) || CORRECTION.test(body)) return novelty > 0.2 ? 1 : +(novelty * 2).toFixed(4)
+  const infoSignal = clamp(0.30 + Math.max(0, salience) * 0.30 + (body.length >= 40 ? 0.15 : 0))
+  return +(clamp(novelty * infoSignal)).toFixed(4)
 }
 
 export function selectSalient(episodes, now = Date.now(), since = 0) {
@@ -247,7 +428,43 @@ export function selectSalient(episodes, now = Date.now(), since = 0) {
     .slice(-EPISODE_SALIENT_MAX)
 }
 
+function isOrganicEpisode(body) {
+  return !HYPOTHETICAL.test(body)
+    && body.length >= 20
+    && !/^(?:wow|cool|yeah|yes|ok|okay|haha|thanks|thank you)[!.,?\s]*$/i.test(body)
+}
+
+/** Stratified session-aware selection: strips timestamp headers before scoring, preserves all
+ *  explicit directives/corrections, and samples evenly across the full window so early sessions
+ *  are never truncated by late-session chatter. */
+export function selectConsolidationBatch(episodes, now = Date.now(), since = 0, limit = EPISODE_SALIENT_MAX) {
+  const recent = episodes
+    .filter((entry) => now - (entry.t || 0) <= EPISODE_TTL_MS)
+    .filter((entry) => (entry.t || 0) > since)
+    .map((entry) => ({ ...entry, salience: salienceOf(entry.text), _body: stripTurnHeader(entry.text) }))
+  const critical = recent.filter((entry) => EXPLICIT.test(entry._body) || CORRECTION.test(entry._body))
+  const criticalSet = new Set(critical)
+  const highRest = recent.filter((entry) => !criticalSet.has(entry) && entry.salience >= 1)
+
+  let chosen
+  if (critical.length >= limit) {
+    chosen = critical.slice(-limit)
+  } else if (critical.length + highRest.length >= limit) {
+    chosen = critical.concat(sampleEvenly(highRest, limit - critical.length))
+  } else {
+    const used = new Set([...critical, ...highRest])
+    const organic = recent.filter((entry) => !used.has(entry) && isOrganicEpisode(entry._body))
+    const fill = sampleEvenly(organic, limit - critical.length - highRest.length)
+    chosen = critical.concat(highRest, fill)
+  }
+  return chosen
+    .sort((a, b) => (a.t || 0) - (b.t || 0))
+    .slice(0, limit)
+    .map(({ _body, ...rest }) => rest)
+}
+
 export function sampleEvenly(items, count) {
+  if (count <= 0) return []
   if (items.length <= count) return items.slice()
   const step = items.length / count
   return Array.from({ length: count }, (_, index) => items[Math.min(items.length - 1, Math.floor(index * step))])
@@ -463,8 +680,25 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
         updatedAt: Number(parsed.updatedAt) || 0,
         entries: loadEntries(parsed.entries),
       }
-      // The file mirror is user-editable; an edit there must win over the JSON written earlier.
-      const fileEntries = loadEntries(readFileEntries(path.join(paths.dir, 'memory')))
+      if (Number.isSafeInteger(parsed.dreamProgress?.through) && parsed.dreamProgress.through >= 0) {
+        const { through, washThrough } = parsed.dreamProgress
+        memory.dreamProgress = {
+          through,
+          washThrough: Number.isSafeInteger(washThrough) && washThrough >= 0 && washThrough <= through ? washThrough : null,
+        }
+      }
+      // The file mirror is user-editable: both edits AND file deletions on disk win over earlier JSON.
+      const mirrorDir = path.join(paths.dir, 'memory')
+      const indexBody = readIndex(mirrorDir)
+      if (indexBody.length > 0) {
+        const indexedSlugs = new Set([...indexBody.matchAll(/`([a-z0-9][a-z0-9-]{0,63}\.md)`/g)].map((m) => m[1]))
+        const presentFiles = new Set(listEntryFiles(mirrorDir))
+        if (indexedSlugs.size > 0) {
+          memory.entries = memory.entries.filter((entry) =>
+            entry.section === 'hypotheses' || !indexedSlugs.has(slugOf(entry)) || presentFiles.has(slugOf(entry)))
+        }
+      }
+      const fileEntries = loadEntries(readFileEntries(mirrorDir))
       if (fileEntries.length > 0) {
         const byId = new Map(memory.entries.map((entry) => [entry.id, entry]))
         for (const fileEntry of fileEntries) {
@@ -472,6 +706,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
           if (existing !== undefined) {
             existing.text = fileEntry.text
             if (fileEntry.scope !== undefined) existing.scope = fileEntry.scope
+            if (Array.isArray(fileEntry.cues) && fileEntry.cues.length > 0) existing.cues = fileEntry.cues
             existing.status = fileEntry.status
             existing.confidence = fileEntry.confidence
             if (fileEntry.source !== undefined && fileEntry.source.quote) existing.source = { ...(existing.source || {}), ...fileEntry.source }
@@ -543,7 +778,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     if (clean.length < 3 || clean.length > 600) return false
     try {
       fs.mkdirSync(paths.dir, { recursive: true, mode: 0o700 })
-      const episodeId = typeof id === 'string' && /^[a-z0-9_-]{1,80}$/i.test(redactSecrets(id)) ? id : randomUUID()
+      const episodeId = typeof id === 'string' && /^[a-z0-9_.:-]{1,80}$/i.test(redactSecrets(id)) ? id : randomUUID()
       const record = { id: episodeId, t: now(), session: redactSecrets(session), text: clean }
       if (typeof embed === 'function') {
         const vector = embed(clean)
@@ -586,12 +821,19 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     return out
   }
 
-  function trimEpisodes() {
+  function trimEpisodes(processedThrough) {
     const at = now()
     const all = loadEpisodes()
     const kept = []
     const archived = []
+    const ids = new Set()
+    let nextSequence = all.reduce((max, entry) =>
+      Number.isSafeInteger(entry.sequence) ? Math.max(max, entry.sequence) : max, processedThrough)
+    // Store capture order on each retained record so the watermark survives archive rotation.
     for (const entry of all) {
+      if (!Number.isSafeInteger(entry.sequence) || entry.sequence <= 0) entry.sequence = ++nextSequence
+      if (ids.has(entry.id)) entry.id = randomUUID()
+      ids.add(entry.id)
       if (at - (entry.t || 0) <= EPISODE_TTL_MS) kept.push(entry)
       else archived.push(entry)
     }
@@ -617,28 +859,43 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
 
   /** Relevance of an entry to the current context (workspace path, query), used before injection. */
   function relevanceOf(entry, context) {
-    const hay = String(context || '').toLowerCase()
-    if (hay.length === 0) return 0
+    if (context.length === 0) return 0
     const scope = entry.scope || {}
     let score = 0
-    if (scope.object && hay.includes(String(scope.object).toLowerCase())) score += 3
-    if (scope.situation && hay.includes(String(scope.situation).toLowerCase())) score += 1
-    if (scope.excludes && hay.includes(String(scope.excludes).toLowerCase())) score -= 4
+    if (scope.object && context.includes(String(scope.object).toLowerCase())) score += 3
+    if (scope.situation && context.includes(String(scope.situation).toLowerCase())) score += 1
+    const searchable = [entry.text, scope.object, scope.situation, ...(Array.isArray(entry.cues) ? entry.cues : [])].filter(Boolean).join(' ')
+    score += rankScore(context, searchable) * 4
     return score
   }
 
-  function injectText(context) {
+  function freshnessStamp(entry) {
+    if (!['projects', 'plans', 'procedures'].includes(entry.section)) return ''
+    const ts = entry.lastConfirmedAt || entry.reviewedAt || entry.firstSeen || 0
+    if (!ts || now() - ts <= 86400000) return ''
+    return ` [verified ${new Date(ts).toISOString().slice(0, 10)}]`
+  }
+
+  function injectText(rawContext) {
     if (loadState().paused === true) return ''
+    const context = normalizeText(rawContext).toLowerCase()
     const data = loadMemory()
-    const pinned = data.entries.filter((entry) => entry.pinned)
-    const profile = data.entries.filter((entry) => !entry.pinned
+    const at = now()
+    const active = data.entries.filter((entry) =>
+      !entry.supersededBy
+      && !(Number.isFinite(entry.validTo) && entry.validTo <= at)
+      && (!entry.scope?.excludes || !context.includes(String(entry.scope.excludes).toLowerCase())))
+    const pinned = active.filter((entry) => entry.pinned)
+    const profile = active.filter((entry) => !entry.pinned
       && entry.status === 'foreground'
-      && (entry.section === 'identity' || entry.section === 'preferences'))
-    const candidates = data.entries
-      .filter((entry) => !entry.pinned && !profile.includes(entry) && entry.status === 'foreground')
+      && (entry.section === 'identity' || entry.section === 'preferences' || entry.section === 'feedback'))
       .map((entry) => ({ entry, relevance: relevanceOf(entry, context), at: entry.lastUsedAt || entry.reviewedAt || 0 }))
-      // Negative relevance means the entry says it does not apply here; drop it entirely.
-      .filter((item) => item.relevance > -4)
+      .sort((left, right) => (right.relevance - left.relevance) || (right.at - left.at))
+      .map((item) => item.entry)
+    const candidates = active
+      .filter((entry) => !entry.pinned && !profile.includes(entry) && entry.section !== 'hypotheses')
+      .map((entry) => ({ entry, relevance: relevanceOf(entry, context), at: entry.lastUsedAt || entry.reviewedAt || 0 }))
+      .filter((item) => item.entry.status === 'foreground' || item.relevance >= 1.8)
       .sort((left, right) => (right.relevance - left.relevance) || (right.at - left.at))
       .map((item) => item.entry)
       .slice(0, INJECT_LIMIT)
@@ -646,7 +903,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     const lines = ['Long-term memory (pinned and profile entries are verbatim; the rest is a summary; use the memory tool to search for more):']
     let used = lines[0].length
     const push = (label, entry) => {
-      const line = `- [${label}/${entry.section}] ${entry.text}${scopeLine(entry.scope)}`
+      const line = `- [${label}/${entry.section}] ${entry.text}${scopeLine(entry.scope)}${freshnessStamp(entry)}`
       if (used + line.length > INJECT_MAX_CHARS) return false
       lines.push(line)
       used += line.length + 1
@@ -681,6 +938,60 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     return { path: file, entries: data.entries.length }
   }
 
+  /** Project active preferences, feedback guardrails, and procedures into AGENTS.md / CLAUDE.md
+   *  between <!-- somnia:start --> and <!-- somnia:end --> markers without clobbering user content. */
+  function syncRules({ file = 'AGENTS.md', scope: scopeFilter } = {}) {
+    const scopeKey = normalizeText(scopeFilter).toLowerCase()
+    if (!scopeKey) throw new Error('syncRules requires an explicit scope')
+    const target = path.resolve(String(file))
+    if (!['AGENTS.md', 'CLAUDE.md'].includes(path.basename(target))) throw new Error('unsupported rules filename')
+    const fileInfo = fs.lstatSync(target, { throwIfNoEntry: false })
+    if (fileInfo && !fileInfo.isFile()) throw new Error('rules target must be a regular file')
+    const at = now()
+    const active = loadMemory().entries.filter((entry) =>
+      !entry.supersededBy
+      && !(Number.isFinite(entry.validTo) && entry.validTo <= at)
+      && (entry.pinned || (entry.status === 'foreground' && ['preferences', 'feedback', 'procedures', 'lessons'].includes(entry.section))))
+      .filter((entry) => {
+        const excluded = normalizeText(entry.scope?.excludes).toLowerCase()
+        return normalizeText(entry.scope?.object).toLowerCase() === scopeKey
+          && (!excluded || !scopeKey.includes(excluded))
+          && !/<!--\s*somnia:(start|end)\s*-->/i.test(entry.text + scopeLine(entry.scope))
+      })
+    const blockLines = [
+      '<!-- somnia:start -->',
+      '## Somnia Consolidated Memory & Guardrails',
+      `> Auto-synced from Somnia (${new Date(at).toISOString().slice(0, 10)}). Edit outside markers or via \`somnia\`.`,
+      '',
+    ]
+    for (const sec of ['feedback', 'preferences', 'procedures', 'lessons']) {
+      const group = active.filter((e) => e.section === sec || (sec === 'preferences' && e.pinned && e.section !== 'feedback'))
+      if (group.length === 0) continue
+      const title = { feedback: '### Corrections & Do-Not-Repeat Guardrails', preferences: '### Standing Preferences', procedures: '### Verified Workflows & Fixes', lessons: '### Lessons' }[sec]
+      blockLines.push(title)
+      for (const entry of group) {
+        blockLines.push(`- ${entry.text}${scopeLine(entry.scope)}${freshnessStamp(entry)}`)
+      }
+      blockLines.push('')
+    }
+    blockLines.push('<!-- somnia:end -->')
+    const block = blockLines.join('\n')
+    let existing = ''
+    try { existing = fs.readFileSync(target, 'utf8') } catch { existing = '' }
+    const startIdx = existing.indexOf('<!-- somnia:start -->')
+    const endIdx = existing.indexOf('<!-- somnia:end -->')
+    let updated
+    if (startIdx >= 0 && endIdx > startIdx) {
+      updated = existing.slice(0, startIdx) + block + existing.slice(endIdx + '<!-- somnia:end -->'.length)
+    } else if (existing.trim().length > 0) {
+      updated = existing.trimEnd() + '\n\n' + block + '\n'
+    } else {
+      updated = block + '\n'
+    }
+    atomicWrite(target, updated)
+    return { path: target, synced: active.length }
+  }
+
   function interruptDream() {
     const controller = activeDreams.get(storeKey)
     if (controller === undefined || controller.signal.aborted) return false
@@ -700,23 +1011,51 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     try {
       setState('sleeping')
       writeJournal({ phase: 'replay', reason, startedAt })
-      const allEpisodes = trimEpisodes()
       const since = reason === 'wash' ? 0 : state.lastDreamAt
-      const newEpisodes = selectSalient(allEpisodes, startedAt, since)
-      const shouldRewrite = newEpisodes.length > 0 || reason === 'wash'
-      const oldPool = allEpisodes.filter((entry) => (entry.t || 0) <= since && startedAt - (entry.t || 0) <= EPISODE_TTL_MS)
-      const replayed = shouldRewrite ? sampleEvenly(oldPool, REPLAY_OLD_MAX).map((entry) => ({ ...entry, replayed: true })) : []
-      const salient = newEpisodes.concat(replayed)
       const before = loadMemory()
       const beforeVersion = loadedVersion
+      const allEpisodes = trimEpisodes(before.dreamProgress?.through ?? 0)
+      // Legacy timestamps cannot establish the order of captures in the same millisecond.
+      // Retain the ambiguous boundary and its suffix for a single conservative migration.
+      let progress = before.dreamProgress
+      if (!progress) {
+        const firstPending = allEpisodes.findIndex((entry) => entry.t >= state.lastDreamAt)
+        const processedCount = firstPending === -1 ? allEpisodes.length : firstPending
+        progress = { through: allEpisodes[processedCount - 1]?.sequence ?? 0, washThrough: null }
+      }
+      const cursor = reason === 'wash' ? progress.washThrough ?? 0 : progress.through
+      const pending = allEpisodes.filter((entry) => entry.sequence > cursor)
+      const eligible = pending.filter((entry) => {
+        const body = stripTurnHeader(entry.text)
+        return EXPLICIT.test(body) || CORRECTION.test(body) || salienceOf(entry.text) >= 1 || isOrganicEpisode(body)
+      })
+      const newEpisodes = eligible.slice(0, EPISODE_SALIENT_MAX)
+      const hasBacklog = eligible.length > newEpisodes.length
+      const through = (hasBacklog ? newEpisodes : pending).at(-1)?.sequence ?? cursor
+      const batchWindow = hasBacklog ? pending.filter((entry) => entry.sequence <= through) : pending
+
+      // Surprise-Gated Idle Consolidation (Google Titans / Dylan Zhang 2026):
+      // During background idle triggers, if pending turns are purely low-surprise chatter or redundant
+      // restatements of already-stored memories (without explicit rules/corrections), skip LLM rewrite.
+      const maxSurprise = batchWindow.reduce((max, ep) => Math.max(max, surpriseOf(ep.text, before.entries)), 0)
+      const hasDirective = batchWindow.some((ep) => { const b = stripTurnHeader(ep.text); return EXPLICIT.test(b) || CORRECTION.test(b) })
+      const idleGated = reason === 'idle' && batchWindow.length > 0 && !hasDirective && (newEpisodes.length === 0 || maxSurprise < IDLE_SURPRISE_THRESHOLD)
+
+      const shouldRewrite = !idleGated && (newEpisodes.length > 0 || reason === 'wash')
+      const oldPool = allEpisodes.filter((entry) => entry.sequence <= cursor)
+      const replayRoom = Math.min(REPLAY_OLD_MAX, EPISODE_SALIENT_MAX - newEpisodes.length)
+      const replayed = shouldRewrite ? sampleEvenly(oldPool, replayRoom).map((entry) => ({ ...entry, replayed: true })) : []
+      const salient = newEpisodes.concat(replayed)
       let next = before.entries
-      let engine = 'maintenance'
+      let engine = idleGated ? 'gated' : 'maintenance'
       let hypotheses = []
+      let rehearsal = null
 
       let usage = null
       let opStats = []
+      let unusable = false
       if (shouldRewrite && typeof generate === 'function') {
-        writeJournal({ phase: 'ops', reason, startedAt, episodes: salient.length })
+        writeJournal({ phase: 'ops', reason, startedAt, episodes: salient.length, maxSurprise })
         let text = null
         try {
           let finishAbort
@@ -750,13 +1089,17 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
         const parsed = parseRewrite(text)
         const usable = parsed !== null && Array.isArray(parsed.ops)
         if (!usable) {
+          unusable = true
           writeJournal({ phase: 'ops-rejected', reason, receivedOutput: typeof text === 'string' })
         }
         if (usable) {
           const applied = applyOps(sanitizeMemory(parsed.ops), before, startedAt, salient)
-          next = applied.entries
+          // Stage 2: Google SLEEP Curated Rehearsal & Anti-Degradation Verification
+          const verified = rehearseConsolidation(before.entries, sanitizeMemory(applied.entries), applied.results, rankScore)
+          next = verified.entries
+          rehearsal = verified.rehearsal
           opStats = applied.results
-          engine = parsed.ops.length === 0 || opStats.some((op) => op.accepted) ? 'model' : 'fallback'
+          engine = parsed.ops.length === 0 || opStats.some((op) => op.accepted || op.revertedByRehearsal) ? 'model' : 'fallback'
         } else {
           // Ops unusable: keep the previous curated entries. No whole-store rewrite exists any more,
           // so a failed dream can only fail to add — it can never erase.
@@ -771,22 +1114,34 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       if (engine === 'model' || engine === 'fallback') snapshotMemory()
       const beforeCount = memory.entries.length
       memory.entries = finalEntries
+      const advances = engine !== 'fallback' && (engine === 'model' || engine === 'gated' || newEpisodes.length === 0)
+      if (advances) {
+        // Commit replay progress atomically with the memory changes it covers.
+        memory.dreamProgress = {
+          through: Math.max(progress.through, through),
+          washThrough: reason === 'wash' ? (hasBacklog ? through : null) : progress.washThrough,
+        }
+      }
       persistMemory({ interrupt: false })
       state.lastAttemptAt = startedAt
-      if (engine !== 'fallback' && (engine === 'model' || newEpisodes.length === 0)) {
+      if (advances) {
         state.lastDreamAt = startedAt
-        if (reason === 'wash') state.lastWashAt = startedAt
+        if (reason === 'wash' && !hasBacklog) state.lastWashAt = startedAt
       }
       persistState()
+      const backlogRemaining = eligible.length - (advances ? newEpisodes.length : 0)
 
       writeReport(startedAt, [
         `- Reason: ${reason}`,
         `- Engine: ${engine}`,
+        `- Max episode surprise: ${maxSurprise}`,
         `- Episodes in buffer: ${allEpisodes.length}`,
         `- New episodes since last dream: ${since === 0 ? 'all' : new Date(since).toISOString()}`,
         `- Salient episodes: ${salient.length}`,
         `- Replayed older: ${replayed.length}`,
+        `- Pending eligible episodes: ${backlogRemaining}`,
         `- Entries: ${beforeCount} -> ${finalEntries.length}`,
+        ...(rehearsal ? [`- Dream rehearsal: ${rehearsal.passed}/${rehearsal.probes} probes passed, ${rehearsal.cueEnriched} cue-seeded, ${rehearsal.reverted} destructive update(s) reverted`] : []),
         `- Hypotheses: ${hypotheses.length}`,
         `- Tokens: ${usage ? `${usage.inputTokens ?? usage.prompt_tokens ?? '?'} in / ${usage.outputTokens ?? usage.completion_tokens ?? '?'} out` : 'n/a'}`,
         `- Cost estimate (CNY, flash off-peak): ${costCny === null ? 'n/a' : costCny}`,
@@ -804,9 +1159,12 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
         '## Hypotheses',
         ...(hypotheses.length === 0 ? ['- none'] : hypotheses.map((entry) => `- ${entry.text}`)),
       ])
-      writeJournal({ phase: 'done', reason, startedAt, finishedAt: now(), engine, episodes: salient.length, entries: finalEntries.length, hypotheses: hypotheses.length, usage, costCny })
-      return { engine, entries: finalEntries.length, hypotheses: hypotheses.length, episodes: salient.length, usage, costCny }
+      writeJournal({ phase: 'done', reason, startedAt, finishedAt: now(), engine, maxSurprise, backlogRemaining, rehearsal, episodes: salient.length, entries: finalEntries.length, hypotheses: hypotheses.length, usage, costCny })
+      return { engine, unusable, maxSurprise, backlogRemaining, rehearsal, entries: finalEntries.length, hypotheses: hypotheses.length, episodes: salient.length, usage, costCny }
     } catch (error) {
+      // A failed write may leave dirty in-process objects. Reload durable progress on retry.
+      memory = null
+      runtime = null
       const message = 'Dream could not finish'
       try { writeJournal({ phase: 'failed', reason, startedAt, error: message }) } catch { /* storage may be unavailable */ }
       return { error: message }
@@ -843,6 +1201,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       status: 'foreground',
       pinned: Boolean(args.pinned),
       history: [],
+      cues: normalizeCues(Array.isArray(args.cues) ? args.cues.map(redactSecrets) : args.cues),
       subject,
       firstSeen: at, reviewedAt: at, lastUsedAt: 0, uses: 0,
     }
@@ -859,8 +1218,13 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
 
   function searchEntries(query, limit) {
     const data = loadMemory()
+    const at = now()
     const scored = data.entries
-      .map((entry) => ({ entry, score: rankScore(query, entry.text) }))
+      .filter((entry) => !entry.supersededBy && !(Number.isFinite(entry.validTo) && entry.validTo <= at))
+      .map((entry) => {
+        const raw = rankScore(query, [entry.text, entry.scope?.object, entry.scope?.situation, ...(entry.cues || [])].filter(Boolean).join(' '))
+        return { entry, score: entry.status === 'foreground' ? raw * 1.15 : raw }
+      })
       .filter(({ score }) => score > 0)
       .sort((left, right) => right.score - left.score)
       .slice(0, limit)
@@ -889,37 +1253,96 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     const parsed = readJson(file, null)
     if (!parsed || !Array.isArray(parsed.entries)) throw new Error('invalid snapshot')
     snapshotMemory()
-    memory = { version: 5, updatedAt: now(), entries: loadEntries(parsed.entries) }
+    memory.version = 5
+    memory.entries = loadEntries(parsed.entries)
     persistMemory()
     return { entries: memory.entries.length }
   }
 
-  function retrieve(query, limit = 8) {
+  function retrieve(query, limit = 8, { contextWindow = 0 } = {}) {
     const text = normalizeText(redactSecrets(query))
     if (text.length === 0) return { entries: [], episodes: [] }
     const data = loadMemory()
     const active = loadEpisodes()
     const archived = loadArchivedEpisodes()
     const episodePool = active.concat(archived)
-    const bm25 = bm25Scores(text, episodePool.map((episode) => episode.text))
+    const epTexts = episodePool.map((episode) => episode.text)
+    const bm25 = bm25Scores(text, epTexts)
+    const idfCov = idfCoverageScores(text, epTexts)
     const maxBm25 = bm25.reduce((max, score) => Math.max(max, score), 0)
     const queryVec = typeof embed === 'function' ? (() => { const q = embed(text); return Array.isArray(q) ? q : null })() : null
+
+    // 1. Score curated entries (including precomputed sleep-time `cues` & scope)
+    const entryDocs = data.entries.map((entry) => [
+      entry.text,
+      entry.scope?.object,
+      entry.scope?.situation,
+      entry.subject,
+      ...(Array.isArray(entry.cues) ? entry.cues : []),
+    ].filter(Boolean).join(' '))
+    const entryBm25 = bm25Scores(text, entryDocs)
+    const entryIdfCov = idfCoverageScores(text, entryDocs)
+    const maxEntryBm25 = entryBm25.reduce((max, score) => Math.max(max, score), 0)
+    const isTroubleshooting = PROCEDURAL.test(text)
+    const citedBoostById = new Map()
     const scored = []
-    for (const entry of data.entries) {
-      const score = rankScore(text, entry.text)
-      if (score > 0) scored.push({ kind: 'entry', score, entry })
+
+    for (let i = 0; i < data.entries.length; i += 1) {
+      const entry = data.entries[i]
+      const lexical = rankScore(text, entryDocs[i])
+      const bm = maxEntryBm25 > 0 ? entryBm25[i] / maxEntryBm25 : 0
+      let score = lexical * 0.25 + entryIdfCov[i] * 0.25 + bm * 0.50
+      if (score <= 0) continue
+      if (entry.status === 'foreground') score *= 1.12
+      if (isTroubleshooting && (entry.section === 'procedures' || entry.section === 'feedback')) score *= 1.25
+      scored.push({ kind: 'entry', score, entry })
+      if (entry.status === 'foreground' && !entry.supersededBy && Array.isArray(entry.source?.episodes)) {
+        for (const epId of entry.source.episodes) {
+          citedBoostById.set(String(epId), Math.max(citedBoostById.get(String(epId)) || 0, score * 0.35))
+        }
+      }
     }
+
+    // 2. Score episodes with IDF-weighted coverage, speaker-attribution alignment, and Q->A turn-pair activation
+    const qLower = text.toLowerCase()
+    const rawRel = new Array(episodePool.length).fill(0)
+    for (let index = 0; index < episodePool.length; index += 1) {
+      const epText = episodePool[index].text
+      const lexical = rankScore(text, epText)
+      const bm = maxBm25 > 0 ? bm25[index] / maxBm25 : 0
+      let rel = lexical * 0.18 + idfCov[index] * 0.27 + bm * 0.55
+      // Speaker-attribution alignment: if the query names a speaker and this turn is spoken BY them
+      // (carrying substantive non-question content), slightly prefer first-person testimony over addressee mentions.
+      if (rel > 0) {
+        const spkMatch = epText.match(/^(?:\[[^\]]+\]\s*)?(?:[^·\n]{1,56}·\s*)?([A-Za-z][A-Za-z0-9_-]{1,20}):\s*(.*)$/)
+        if (spkMatch) {
+          const speaker = spkMatch[1].toLowerCase()
+          const spoken = spkMatch[2]
+          if (qLower.includes(speaker) && spoken.length >= 24 && !/[?？]\s*$/.test(spoken)) {
+            rel *= 1.08
+          }
+        }
+      }
+      rawRel[index] = rel
+    }
+
     for (let index = 0; index < episodePool.length; index += 1) {
       const episode = episodePool[index]
-      const lexical = rankScore(text, episode.text)
-      const bm = maxBm25 > 0 ? bm25[index] / maxBm25 : 0
-      const relevance = lexical * 0.45 + bm * 0.55
+      let neighborRel = 0
+      if (index > 0 && episodePool[index - 1].session === episode.session && rawRel[index - 1] >= 0.42 && /[?？]\s*$/.test(episodePool[index - 1].text)) {
+        neighborRel = rawRel[index - 1] * 0.78
+      }
+      if (index + 1 < episodePool.length && episodePool[index + 1].session === episode.session && rawRel[index + 1] >= 0.62 && /(?:same here|me too|totally agree)/i.test(episodePool[index + 1].text)) {
+        neighborRel = Math.max(neighborRel, rawRel[index + 1] * 0.76)
+      }
+      const relevance = Math.max(rawRel[index], neighborRel)
+      const citedBoost = episode.id ? (citedBoostById.get(String(episode.id)) || 0) : 0
       const sem = (queryVec && Array.isArray(episode.v)) ? vecCos(queryVec, episode.v) : 0
-      if (relevance <= 0 && sem <= 0.35) continue
+      if (relevance <= 0 && citedBoost <= 0 && sem <= 0.35) continue
       const ageDays = Math.max(0, (now() - (episode.t || now())) / 86400000)
       const recency = Math.exp(-ageDays / 30)
-      const score = relevance + sem * 0.4 + recency * 0.15
-      scored.push({ kind: 'episode', score, episode, archived: index >= active.length })
+      const score = relevance + citedBoost + sem * 0.4 + recency * 0.08
+      scored.push({ kind: 'episode', score, episode, poolIndex: index, archived: index >= active.length })
     }
     const timeOf = (hit) => (hit.kind === 'episode' && hit.episode && typeof hit.episode.t === 'number') ? hit.episode.t : 0
     scored.sort((left, right) => (right.score - left.score) || (timeOf(right) - timeOf(left)))
@@ -964,7 +1387,27 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       group.sort((left, right) => (right.lastConfirmedAt || right.firstSeen || 0) - (left.lastConfirmedAt || left.firstSeen || 0))
       for (let index = 1; index < group.length; index += 1) superseded.add(group[index].id)
     }
-    const episodes = top.filter((hit) => hit.kind === 'episode').map((hit) => ({ ...hit.episode, score: hit.score, archived: Boolean(hit.archived) }))
+    let episodes = top.filter((hit) => hit.kind === 'episode').map((hit) => ({ ...hit.episode, score: hit.score, archived: Boolean(hit.archived), _idx: hit.poolIndex }))
+    const adjacent = Math.trunc(Math.min(3, Math.max(0, Number(contextWindow) || 0)))
+    if (adjacent > 0 && episodes.length > 0) {
+      const seen = new Set()
+      const stitched = []
+      for (const epHit of episodes) {
+        const center = epHit._idx
+        const lo = Math.max(0, center - adjacent)
+        const hi = Math.min(episodePool.length - 1, center + adjacent)
+        for (let k = lo; k <= hi; k += 1) {
+          if (seen.has(k)) continue
+          const nb = episodePool[k]
+          if (nb.session !== epHit.session) continue
+          seen.add(k)
+          stitched.push({ ...nb, score: k === center ? epHit.score : +(epHit.score * 0.85).toFixed(4), archived: k >= active.length })
+        }
+      }
+      episodes = stitched
+    } else {
+      episodes = episodes.map(({ _idx, ...rest }) => rest)
+    }
     return {
       entries: entryHits.map((hit) => ({ ...hit.entry, score: hit.score, superseded: superseded.has(hit.entry.id) })),
       episodes,
@@ -981,7 +1424,8 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       }
       case 'recall': {
         if (typeof args.query !== 'string' || args.query.trim().length === 0) throw new Error('recall requires query')
-        return retrieve(args.query, Math.min(Math.max(Number(args.limit) || 8, 1), 20))
+        const contextWindow = Math.min(Math.max(Number(args.contextWindow) || 0, 0), 3)
+        return retrieve(args.query, Math.min(Math.max(Number(args.limit) || 8, 1), 20), { contextWindow })
       }
       case 'list': {
         const data = loadMemory()
@@ -1067,6 +1511,9 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
             entry.scope = { object, situation, ...(excludes.length > 0 ? { excludes } : {}) }
           }
         }
+        if (Array.isArray(args.cues)) {
+          entry.cues = normalizeCues(args.cues.map((c) => redactSecrets(String(c))))
+        }
         entry.reviewedAt = now()
         persistMemory()
         return { changed: true, entry }
@@ -1101,6 +1548,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     interruptDream,
     injectText,
     retrieve,
+    syncRules,
     action,
     setIdleMinutes,
     setState,

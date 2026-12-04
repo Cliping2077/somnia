@@ -1,8 +1,8 @@
 # dsh-plugin-sleep-memory
 
 Sleep-stage long-term memory for [DeepSeek Harness](https://github.com/deepseek-ai):
-a 30-day episodic replay window, a background nap that consolidates memories,
-active forgetting, snapshots, and a sleep indicator in the conversation tail.
+a 30-day episodic replay buffer, surprise-gated background naps with rehearsal verification,
+bidirectional `MEMORY.md` file mirrors, restorable snapshots, `AGENTS.md` rule sync, and a sleep indicator in the conversation tail.
 
 ## Install
 
@@ -14,14 +14,10 @@ To uninstall, remove the bundle from the same page. Memory data stays on disk.
 
 ## What it does
 
-- Captures eligible user text (6–600 characters) after redaction into
-  `~/.dsh/memory/episodes.jsonl`. A nap keeps up to 5,000 episodes in the active buffer.
-- After `idleMinutes` (default 10) without a running turn, and after a
-  6-hour minimum cooldown, runs one nap. It selects salient episodes, applies
-  evidence-backed changes, and writes a report and recovery snapshot.
-- Adds up to 2,400 characters of memory to the system prompt, with pinned and
-  profile entries given priority.
-- A user message always outranks a nap; a nap never creates a session.
+- Captures eligible user messages (chunking detailed messages up to 3,300 characters) after secret/PII redaction into `~/.dsh/memory/episodes.jsonl`.
+- After `idleMinutes` (default 10) with all observed agents idle, and after a 6-hour minimum cooldown, runs one background nap: gates trivial/redundant sessions via `surpriseOf`, applies scoped `ADD / UPDATE / DELETE / NOOP` operations with verbatim quote checks, verifies updates via Pre- vs. Post-Dream rehearsal (`rehearseConsolidation`), and writes a report and snapshot.
+- Injects up to 2,400 characters of memory into the hidden system prompt (`memory:index`), ranked by both the session's working directory and latest user query.
+- Never injects visible user-role bubbles into chat; a user message immediately aborts any in-flight nap.
 
 ## Config
 
@@ -32,21 +28,24 @@ To uninstall, remove the bundle from the same page. Memory data stays on disk.
 
 Runtime override: `memory { "action": "config", "idleMinutes": 10 }`.
 
-## Tools
+## Tools (`memory` — 19 actions)
 
 | Action | Purpose |
 | --- | --- |
-| `save` | add a foreground entry |
-| `search` | term-overlap search; bumps use counts |
-| `list` | recent entries, optional status filter |
-| `hide` / `show` | move an entry to background / foreground |
-| `forget` | delete an entry |
-| `dream` | run one nap now |
-| `wash` | request a broader consolidation |
-| `state` | sleep state, entry and episode counts |
-| `config` | set `idleMinutes` |
-| `snapshots` | list snapshot files |
-| `restore` | restore a snapshot by name |
+| `save` | add a foreground entry (with optional `pinned`, `subject`, `cues`) |
+| `recall` | hybrid stemmed BM25+ retrieval across entries + active/archived episodes (with optional `contextWindow`) |
+| `search` | rank active entries by query + cues; reinforces use counts |
+| `list` | list entries, optional `foreground` / `background` filter |
+| `edit` | update an entry's `text`, `scope`, or `cues` with audit history |
+| `source` | inspect verbatim quote and supporting episode IDs |
+| `pin` | pin or unpin an entry so it never decays or gets overwritten |
+| `hide` / `show` | move an entry to `background` / `foreground` |
+| `forget` | remove an entry (creating a recovery snapshot first) |
+| `pause` / `resume` | pause or resume prompt injection and background dreaming |
+| `export` | export all memories and provenance to Markdown |
+| `dream` / `wash` | run incremental or full-window consolidation immediately |
+| `state` / `config` | inspect runtime state or update `idleMinutes` |
+| `snapshots` / `restore` | list or roll back to an earlier snapshot |
 
 ## Files
 
@@ -55,20 +54,12 @@ Runtime override: `memory { "action": "config", "idleMinutes": 10 }`.
   episodes.jsonl
   episodes-archive.jsonl
   memory.json
+  memory/MEMORY.md
   snapshots/
   dreams/YYYY-MM-DD.md
   dream-report.md
   dream-journal.json
   state.json
 ```
-
-## Notes
-
-- Memory files stay on disk. For model-backed consolidation, selected
-  episodes and memory entries go to the model provider configured in DSH.
-- `memory list`, `source`, `forget`, and `restore` let you inspect or change
-  the long-term store. The episode archive and snapshots have their own
-  retention.
-- Automated tests and package checks have passed on Windows and Ubuntu.
 
 License: MIT.

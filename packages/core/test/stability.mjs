@@ -14,6 +14,30 @@ function makeStore(t, options = {}) {
 const noop = JSON.stringify({ ops: [{ op: 'noop' }] })
 const secret = 'github_pat_' + 'synthetic_test_'.repeat(4)
 
+for (const { kind, pinned, tier } of [
+  { kind: 'fact', pinned: false, tier: 'summary' },
+  { kind: 'preference', pinned: false, tier: 'profile' },
+  { kind: 'note', pinned: true, tier: 'pinned' },
+]) {
+  test(`explicit scope exclusions override matching context for ${tier} injection`, async (t) => {
+    const store = makeStore(t)
+    const text = 'Use the review checklist'
+    const entry = await store.action({ action: 'save', kind, text })
+    await store.action({
+      action: 'edit', id: entry.id,
+      scope: { object: 'Alpha', situation: 'reports', excludes: '  BETA  ' },
+    })
+    await store.action({ action: 'pin', id: entry.id, pinned })
+    await store.action({ action: 'save', text: 'General status reminder' })
+
+    assert.match(store.injectText('/repo/Alpha/reports'), /Use the review checklist.*General status reminder/s)
+    const excluded = store.injectText('/repo/Alpha/reports/beta')
+    assert.match(excluded, /General status reminder/)
+    assert.doesNotMatch(excluded, /Use the review checklist/)
+    assert.equal((await store.action({ action: 'search', query: text }))[0]?.id, entry.id)
+  })
+}
+
 test('a disabled idle timer survives restart', async (t) => {
   const store = makeStore(t)
   await store.action({ action: 'config', idleMinutes: 0 })

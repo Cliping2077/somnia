@@ -70,8 +70,8 @@ function fixture(t, config = {}, services = {}) {
   const timers = new Set()
   let dispose
   let tool
-  t.mock.method(globalThis, 'setTimeout', (callback) => {
-    const timer = { callback, unref() {} }
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    const timer = { callback, delay, unref() {} }
     timers.add(timer)
     return timer
   })
@@ -85,7 +85,7 @@ function fixture(t, config = {}, services = {}) {
   }
   apply(ctx, { dir, ...config })
   t.after(() => dispose?.())
-  return { handlers, timers, tool }
+  return { dir, handlers, timers, tool }
 }
 
 test('one idle agent cannot schedule a dream while another agent is active', (t) => {
@@ -122,6 +122,40 @@ test('an explicit zero idle setting keeps automatic dreaming disabled', async (t
   assert.equal(timers.size, 0)
 })
 
+test('an idle backlog resumes once the cooldown expires and stops when drained', async (t) => {
+  let clock = Date.UTC(2026, 10, 21, 12)
+  t.mock.method(Date, 'now', () => clock)
+  const freshCounts = []
+  const { handlers, timers } = fixture(t, { idleMinutes: 1 }, {
+    llm: { async *stream({ messages }) {
+      const user = messages[0].content[0].text
+      freshCounts.push(JSON.parse(user).episodes.filter((episode) => !episode.replayed).length)
+      yield { type: 'text-delta', text: '{"ops":[]}' }
+    } },
+    agentDefaultModel: { currentSelection: () => ({ provider: 'synthetic-provider', model: 'synthetic-model' }) },
+  })
+  for (let index = 0; index < 70; index += 1) {
+    handlers.get('session/event')({ id: 'backlog' }, { type: 'user/message', data: {
+      source: { kind: 'user' }, content: `Remember the synthetic production checklist item ${index} before deployment.`,
+    } })
+  }
+  async function expireTimer(delay) {
+    assert.equal(timers.size, 1)
+    const timer = [...timers][0]
+    assert.equal(timer.delay, delay)
+    timers.delete(timer)
+    clock += delay
+    timer.callback()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  handlers.get('agent/status')({ agent: { id: 'backlog' }, status: 'idle' })
+  await expireTimer(60_000)
+  assert.deepEqual(freshCounts, [60])
+  await expireTimer(6 * 60 * 60 * 1000)
+  assert.deepEqual(freshCounts, [60, 10])
+  assert.equal(timers.size, 0)
+})
+
 test('foreground activity aborts the DeepSeek model stream', async (t) => {
   let request
   let close
@@ -152,8 +186,50 @@ test('capture accepts text-form user content and ignores host messages', async (
   const { handlers, tool } = fixture(t)
   const event = handlers.get('session/event')
   event({ id: 'session' }, { type: 'user/message', data: { source: { kind: 'tool' }, content: 'Internal message' } })
+  for (const prefix of ['/', '<', '[']) {
+    event({ id: 'session' }, { type: 'user/message', data: { source: { kind: 'user' }, content: `${prefix}${'protocol payload '.repeat(90)}` } })
+  }
   event({ id: 'session' }, { type: 'user/message', data: { source: { kind: 'user' }, content: 'Remember the synthetic workspace preference' } })
   assert.equal((await tool.execute({ action: 'state' })).result.episodes, 1)
+})
+
+test('long messages redact credentials before chunking or truncation', (t) => {
+  const { dir, handlers } = fixture(t, { idleMinutes: 0 })
+  const token = `sk-${'fixture'.repeat(5)}`
+  const first = `${'a'.repeat(545)} ${token} ${'b'.repeat(2705)} `
+  assert.ok(first.length < 3300 && first.length + token.length > 3300)
+  handlers.get('session/event')({ id: 'credentials' }, {
+    type: 'user/message',
+    data: { source: { kind: 'user' }, content: `${first}${token} closing sentence.` },
+  })
+  const episodes = fs.readFileSync(path.join(dir, 'episodes.jsonl'), 'utf8')
+  assert.ok(!episodes.includes('sk-') && !episodes.includes('fixture'), 'no part of either credential is stored')
+  assert.equal((episodes.match(/\[secret\]/g) ?? []).length, 2)
+  assert.ok(episodes.includes('closing sentence.'))
+})
+
+test('capture preserves Unicode code points and complete redaction markers at chunk boundaries', (t) => {
+  const { dir, handlers } = fixture(t, { idleMinutes: 0 })
+  const truncated = `${'a'.repeat(549)}🧪${'界'.repeat(48)}🧪${'界'.repeat(2698)}🧪${'tail'.repeat(20)}`
+  const marker = `${'b'.repeat(545)} sk-${'fixture'.repeat(5)} ${'c'.repeat(70)}`
+  const event = handlers.get('session/event')
+  for (const [id, message] of [['unicode', truncated], ['marker', marker]]) {
+    event({ id }, { type: 'user/message', data: { source: { kind: 'user' }, content: message } })
+  }
+  const episodes = fs.readFileSync(path.join(dir, 'episodes.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+  assert.ok(episodes.every(({ text }) => text.length <= 600 && text.isWellFormed()))
+  assert.ok(episodes.some(({ session, text }) => session === 'marker' && text.includes('[secret]')))
+  const unicode = episodes.filter(({ session }) => session === 'unicode').map(({ text }) => text).join('')
+  assert.equal(unicode.length, 3299)
+  assert.equal(unicode.slice(547, 553), 'aa🧪界界')
+  assert.equal(unicode.slice(597, 603), '界界🧪界界')
+})
+
+test('the model-facing memory tool cannot sync rules to files', async (t) => {
+  const { tool } = fixture(t, { idleMinutes: 0 })
+  assert.ok(!tool.parameters.properties.action.enum.includes('sync-rules'))
+  assert.ok(!Object.hasOwn(tool.parameters.properties, 'file'))
+  await assert.rejects(tool.execute({ action: 'sync-rules' }), /unknown memory action/i)
 })
 
 test('the memory tool recalls both current facts for a subject in distinct scopes', async (t) => {
@@ -180,4 +256,33 @@ test('the memory tool recalls both current facts for a subject in distinct scope
     .map((entry) => entry.scope.object)
     .sort()
   assert.deepEqual(currentProjects, ['Alpha', 'Beta'])
+})
+
+test('long user messages over 600 chars are chunked rather than dropped, and systemPrompt fuses workspace + live query', async (t) => {
+  let promptFn
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-adapter-live-'))
+  t.after(() => fs.rmSync(dir2, { recursive: true, force: true }))
+  const localHandlers = new Map()
+  let registeredTool
+  const mockCtx = {
+    on: (name, fn) => localHandlers.set(name, fn),
+    get: () => null,
+    effect: () => {},
+    agents: { currentInitiator: () => ({ session: { id: 's-live' } }) },
+    workingDirectory: { get: () => '/workspace/somnia' },
+    systemPrompt: { section: (def) => { promptFn = def.text } },
+    tools: { register: (def) => { registeredTool = def } },
+  }
+  apply(mockCtx, { idleMinutes: 0, dir: dir2 })
+  const longMsg = 'PowerShell troubleshooting detail: ' + 'curl.exe -L resolves Invoke-WebRequest alias issues cleanly. '.repeat(14)
+  assert.ok(longMsg.length > 750)
+  localHandlers.get('session/event')({ id: 's-live' }, { type: 'user/message', data: { source: { kind: 'user' }, content: longMsg } })
+  const st = await registeredTool.execute({ action: 'state' })
+  assert.ok(st.result.episodes >= 2, 'messages >600 chars must be split into chunks instead of dropped')
+
+  // Save a background scoped note that ONLY enters injectText when context matches (>= 1.8 relevance)
+  const saved = await registeredTool.execute({ action: 'save', text: 'Use curl.exe -L for PowerShell downloads', kind: 'note', cues: ['troubleshooting', 'Invoke-WebRequest'] })
+  await registeredTool.execute({ action: 'edit', id: saved.result.id, scope: { object: 'PowerShell', situation: 'CLI' } })
+  await registeredTool.execute({ action: 'hide', id: saved.result.id })
+  assert.match(promptFn(), /curl\.exe -L/, 'systemPrompt must fuse live session query so relevant background scoped notes surface')
 })

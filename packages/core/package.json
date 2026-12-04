@@ -1,6 +1,6 @@
 {
   "name": "@somnia/core",
-  "version": "1.0.5",
+  "version": "1.2.0",
   "description": "Host-agnostic sleep-stage memory engine",
   "type": "module",
   "license": "MIT",

@@ -1,7 +1,7 @@
 // Failure-mode eval for the ported memory write pipeline.
 // Pure functions, no model call. Every case names the failure it prevents.
 import assert from 'node:assert/strict'
-import { applyOps } from '../packages/core/src/consolidate.js'
+import { applyOps, opsPrompt } from '../packages/core/src/consolidate.js'
 
 const now = Date.parse('2026-11-18T22:00:00Z')
 const episodes = [
@@ -221,6 +221,131 @@ check('a background claim preserves the foreground fact in the same scope', () =
   assert.equal(existing.validTo, undefined)
   assert.equal(added.status, 'background')
   assert.equal(applied[0].superseded, undefined)
+})
+
+check('a near-identical correction can replace a current fact and later restore a previous value', () => {
+  const before = base()
+  const current = before.entries[0]
+  const textAt = (port) => `The staging reverse proxy listens on port ${port} for internal HTTPS connections.`
+  current.text = textAt(9443)
+  current.subject = 'HTTPS PORT'
+  current.scope = { object: 'Staging', situation: 'internal HTTPS' }
+  const change = (port) => [{ op: 'add', section: 'projects', subject: 'https port', text: textAt(port),
+    scope: current.scope, episodes: [`port-${port}`] }]
+  const evidence = [9443, 9444].map((port, index) => ({ id: `port-${port}`, t: now - 2 + index, text: textAt(port) }))
+  const corrected = applyOps(change(9444), before, now, evidence)
+  assert.equal(corrected.results[0].accepted, true)
+  assert.equal(corrected.results[0].superseded, current.id)
+  assert.equal(corrected.entries.find((entry) => entry.id === current.id).validTo, now)
+  assert.equal(corrected.entries.find((entry) => entry.id === current.id).history.at(-1).op, 'SUPERSEDED')
+
+  const repeated = applyOps(change(9444), corrected, now + 1, evidence)
+  assert.equal(repeated.results[0].reason, 'duplicate')
+  assert.equal(repeated.entries.length, corrected.entries.length)
+
+  const replay = applyOps(change(9443), repeated, now + 2, evidence)
+  assert.equal(replay.results[0].reason, 'outdated source', 'old evidence cannot restore a superseded value')
+  const paraphrase = change(9443)
+  paraphrase[0].text = 'Port 9443 serves internal HTTPS traffic on the staging reverse proxy.'
+  assert.equal(applyOps(paraphrase, repeated, now + 2, evidence).results[0].reason, 'outdated source')
+
+  // An intervening reversion can precede the wall-clock time of the dream that applied the earlier change.
+  const reverted = applyOps(change(9443), repeated, now + 3, [{ id: 'port-9443', t: now,
+    text: `We have changed back. ${textAt(9443)}` }])
+  assert.equal(reverted.results[0].superseded, corrected.results[0].id)
+  const matching = reverted.entries.filter((entry) => entry.subject?.toLowerCase() === 'https port')
+  assert.deepEqual(matching.filter((entry) => entry.validTo === undefined).map((entry) => entry.text), [textAt(9443)])
+})
+
+function routingFact() {
+  const before = base()
+  const current = before.entries[0]
+  current.subject = 'staging gateway'
+  current.scope = { object: 'staging', situation: 'routing' }
+  current.text = 'Route staging traffic through the internal gateway.'
+  current.source.at = now - 1000
+  return { before, current }
+}
+
+for (const op of ['add', 'update', 'delete']) {
+  check(`replayed evidence at the same timestamp cannot ${op} over an existing fact`, () => {
+    const { before, current } = routingFact()
+    const replay = { id: 'old-gateway', t: current.source.at, text: 'Retire the internal gateway.', replayed: true }
+    const { entries, results: applied } = applyOps([{
+      op, id: current.id, section: current.section, subject: current.subject, scope: current.scope,
+      text: replay.text, quote: replay.text, episodes: [replay.id],
+    }], before, now, [replay])
+    assert.equal(applied[0].accepted, false)
+    assert.deepEqual(entries, before.entries)
+  })
+}
+
+check('a newer unrelated citation cannot make an old quote authoritative', () => {
+  const { before, current } = routingFact()
+  const unrelated = { id: 'fresh-unrelated', t: now, text: 'The documentation build finished.' }
+  const old = { id: 'old-gateway', t: now - 2000, text: 'Retire the internal gateway.', replayed: true }
+  const { entries, results: applied } = applyOps([{
+    op: 'update', id: current.id, text: old.text, quote: old.text, episodes: [unrelated.id, old.id],
+  }], before, now, [unrelated, old])
+  assert.equal(applied[0].accepted, false)
+  assert.deepEqual(entries, before.entries)
+})
+
+check('mixed fresh and replay citations need a quote to change a known fact', () => {
+  const { before, current } = routingFact()
+  const unrelated = { id: 'fresh-unrelated', t: now, text: 'The documentation build finished.' }
+  const replay = { id: 'old-gateway', t: now - 2000, text: 'Retire the internal gateway.', replayed: true }
+  const { entries, results: applied } = applyOps([{
+    op: 'update', id: current.id, text: replay.text, episodes: [unrelated.id, replay.id],
+  }], before, now, [unrelated, replay])
+  assert.equal(applied[0].accepted, false)
+  assert.deepEqual(entries, before.entries)
+})
+
+check('older evidence cannot delete a fact with a legacy ISO source date', () => {
+  const { before, current } = routingFact()
+  current.source.at = new Date(current.source.at).toISOString()
+  const old = { id: 'old-gateway', t: now - 2000, text: 'Retire the internal gateway.' }
+  const { entries, results: applied } = applyOps([{
+    op: 'delete', id: current.id, quote: old.text, episodes: [old.id],
+  }], before, now, [old])
+  assert.equal(applied[0].accepted, false)
+  assert.deepEqual(entries, before.entries)
+})
+
+check('replay can establish an absent fact and persists its original evidence time', () => {
+  const { before, current } = routingFact()
+  const replay = { id: 'old-route', t: now - 2000, text: 'The preview environment routes through the sandbox gateway.', replayed: true }
+  const added = applyOps([{
+    op: 'add', section: current.section, subject: current.subject, scope: { object: 'preview', situation: 'routing' },
+    text: replay.text, quote: replay.text, episodes: [replay.id],
+  }], before, now, [replay])
+  assert.equal(added.results[0].accepted, true)
+  const entry = added.entries.find((item) => item.id === added.results[0].id)
+  assert.equal(entry.validFrom, replay.t)
+  assert.equal(entry.lastConfirmedAt, replay.t)
+  assert.deepEqual(entry.source, { episodes: [replay.id], quote: replay.text, at: replay.t })
+})
+
+check('fresh updates keep the evidence time for the next consolidation', () => {
+  const { before, current } = routingFact()
+  const fresh = { id: 'new-route', t: now - 500, text: 'Staging now routes through the new internal gateway.' }
+  const { entries, results: applied } = applyOps([{
+    op: 'update', id: current.id, text: fresh.text, quote: fresh.text, episodes: [fresh.id],
+  }], before, now, [fresh])
+  assert.equal(applied[0].accepted, true)
+  assert.equal(entries[0].source.at, fresh.t)
+  assert.equal(entries[0].lastConfirmedAt, fresh.t)
+  assert.equal(entries[0].firstSeen, current.firstSeen)
+})
+
+check('the consolidation prompt labels replay without extending the episode cap', () => {
+  const batch = Array.from({ length: 60 }, (_, index) => ({ id: `turn-${index}`, t: now, text: 'Routing update.' }))
+  batch[59].replayed = true
+  const { episodes: promptEpisodes } = JSON.parse(opsPrompt(base(), [...batch, { id: 'extra', t: now, text: 'Overflow.' }], now))
+  assert.deepEqual(promptEpisodes.map(({ id }) => id), batch.map(({ id }) => id))
+  assert.equal(promptEpisodes[0].replayed, undefined)
+  assert.equal(promptEpisodes[59].replayed, true)
 })
 
 const failed = results.filter((entry) => !entry.ok)
