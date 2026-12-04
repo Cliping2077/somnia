@@ -10,37 +10,61 @@ DeepSeek Harness adapter is an independently maintained community plugin.
 
 *Offline demo with synthetic data. The Harness indicator is above the universal indicator.*
 
-[Download v1.0.5 source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.0.5.zip) · [Install in DeepSeek Harness](docs/install-dsh.md) · [Offline indicator example](examples/sleep-indicator.html) · [Latest release](https://github.com/Cliping2077/somnia/releases/latest) · [简体中文](README.zh.md)
+[Download v1.2.0 source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip) · [Install in DeepSeek Harness](docs/install-dsh.md) · [Offline indicator example](examples/sleep-indicator.html) · [Latest release](https://github.com/Cliping2077/somnia/releases/latest) · [简体中文](README.zh.md)
 
 ## LoCoMo pilot with the DeepSeek API
 
-| Context supplied to `deepseek-flash` | QA exact match | Mean QA tokens / question | Mean end-to-end tokens / question |
+This exploratory run used the Gemini-prepared Somnia v1.2.0 pre-release candidate.
+The consolidation prompt included examples that overlapped with the benchmark
+questions and was used only in the Somnia arm. The archived runner could also
+accept a fallback window after another window succeeded. These results are
+unsuitable for comparative accuracy claims about Somnia or the corrected candidate.
+
+| Context supplied to `deepseek-flash` | QA exact match | Stemmed Token F1 | Mean QA tokens / question | Mean end-to-end tokens / question |
+| --- | ---: | ---: | ---: | ---: |
+| No memory | 0/12 (0.0%) | 0.0000 | 49 | 49 |
+| Append-only full transcript | 4/12 (33.3%) | 0.5081 | 25,399 | 25,399 |
+| Somnia pre-release candidate (consolidated memory + retrieved excerpts) | 5/12 (41.7%) | 0.4753 | 1,566 | 9,246 |
+
+The pilot covered 12 questions across three conversations. Of the 45 requests,
+nine were consolidation calls. Including those calls, the candidate used 63.6%
+fewer tokens than the full-transcript arm in this run. [Candidate aggregate report](eval/results/deepseek-locomo-pilot-v1.2.0-candidate.json)
+
+The earlier v1.0.5 pilot used the same question selection with one consolidation
+call per conversation. Its Somnia arm averaged 2,004 end-to-end tokens per
+question, compared with 9,246 for the three-window candidate run. [v1.0.5 aggregate report](eval/results/deepseek-locomo-pilot.json)
+
+After fetching LoCoMo, `node eval/deepseek-pilot.mjs` estimates the request budget
+offline. With `DEEPSEEK_API_KEY` set, `node eval/deepseek-pilot.mjs --run --max-usd 0.60`
+starts a new paid pilot with the corrected runner. The command aborts if a
+consolidation window falls back and prints aggregates by default.
+
+## Offline LoCoMo evidence retrieval
+
+`node eval/fetch-datasets.mjs` prints the download instructions for the pinned
+LoCoMo corpus. After downloading it, run `node eval/locomo-evidence.mjs` to compare
+recent turns, standalone BM25, and Somnia episode recall on the same questions.
+Each ranking gets up to 10 excerpts and 2,000 UTF-8 bytes. The evaluator checks
+exact annotated turn IDs. It scored 1,527 questions with verifiable evidence across
+10 conversations.
+
+| Ranking in the candidate checkout | At least one gold turn | All gold turns | Mean context bytes |
 | --- | ---: | ---: | ---: |
-| No memory | 0/12 (0.0%) | 49 | 49 |
-| Append-only full transcript | 5/12 (41.7%) | 25,394 | 25,394 |
-| Somnia consolidated memory + retrieved excerpts | 3/12 (25.0%) | 924 | 2,004 |
+| Recent turns | 17/1,527 | 14/1,527 | 1,599 |
+| Standalone BM25 | 1,079/1,527 | 881/1,527 | 1,725 |
+| Somnia episode recall | 1,163/1,527 | 966/1,527 | 1,754 |
 
-On these 12 questions across three conversations, Somnia used **92.1% fewer
-end-to-end tokens** than appending the full transcript and answered two fewer
-questions correctly. The end-to-end column amortizes three Somnia consolidation
-calls over the 12 questions. Scores use normalized exact match and are specific
-to this small pilot. [Measured token totals and sample IDs](eval/results/deepseek-locomo-pilot.json)
+With the same limits, Somnia episode recall in the earlier checkout hit at least
+one gold turn on 930 questions and all gold turns on 763. The tokenizer changed
+for both standalone BM25 and Somnia episode recall, so this check measures the
+combined changes in retrieval. [Candidate report](eval/results/locomo-evidence-candidate.json) · [Historical report](eval/results/locomo-evidence-offline.json)
 
-Use the LoCoMo download command printed by `node eval/fetch-datasets.mjs` and
-set `DEEPSEEK_API_KEY` in your environment. Run the 39-request pilot from the
-current default branch checkout with `node eval/deepseek-pilot.mjs --run --max-usd 0.45`.
+## What a nap does (Sleep-Time Compute)
 
-## What a nap does
-
-1. **Replay** — read the episodic buffer and score each episode for salience
-   (explicit memory requests, repeated behaviour, corrections, decisions).
-2. **Consolidate** — the model proposes individual changes. The engine verifies
-   their cited episodes, merges duplicates, and resolves conflicts using newer
-   evidence.
-3. **Downscale** — entries that are never used fade to `background`; old
-   low-confidence entries are dropped.
-4. **Archive** — move older episodes out of the replay window, rotate snapshots,
-   and write the dated report.
+1. **Surprise-Gated & Stratified Replay** — strips timestamp headers before scoring salience, preserves turns across all sessions without early-window truncation, and gates background `idle` consolidation via token-containment *surprise* (`surpriseOf`, inspired by Google `Titans` & Zhang `arXiv:2605.12978`) so trivial chatter or already-stored facts spend zero LLM tokens.
+2. **Sleep-Time Precomputation & Consolidation** — converts relative dates (`"yesterday"`, `"4 years ago"`) into explicit calendar dates, synthesizes same-entity multi-episode facts, precomputes search `cues` (synonyms, hypernyms, aliases) for zero-embedding recall, distills `feedback` guardrails & `procedures`, and verifies verbatim source quotes.
+3. **Dream Rehearsal Gate, Downscale & Freshness** — runs deterministic Pre- vs. Post-Dream synthetic rehearsal (`rehearseConsolidation`, inspired by Google Research `SLEEP` `arXiv:2606.03979` & Anthropic `Dreams`) to seed omitted quote anchors into `cues` and revert destructive `UPDATE` operations that erase concrete facts without a change cue; unused entries fade via Ebbinghaus retention, and dynamic entries older than 24h carry `[verified YYYY-MM-DD]` stamps.
+4. **Archive & Cross-Agent Rule Sync** — rotates restorable snapshots and writes human-readable `MEMORY.md` mirrors. From the project directory, explicitly sync the project's rules into `AGENTS.md` or `CLAUDE.md` with `node bin/somnia.mjs sync-rules --scope my-project --out AGENTS.md`.
 
 Consolidation runs in the background. The adapter cancels it when a new task
 starts, and pending episodes remain available for a later attempt.
@@ -127,6 +151,7 @@ node bin/somnia.mjs search "间距"
 node bin/somnia.mjs snapshots
 node bin/somnia.mjs restore 2026-11-17T...
 node bin/somnia.mjs report
+node bin/somnia.mjs sync-rules --scope my-project --out AGENTS.md
 ```
 
 The CLI reads the same store as the DSH adapter, so you can audit a dream, hide an
@@ -134,6 +159,10 @@ entry, or roll back a snapshot without opening the app. `npm test` runs the
 core, mock DSH host, publication safety, and end-to-end memory tests offline.
 
 ## Development and release verification
+
+The [held-out pilot instructions](eval/heldout-pilot.md) include an offline
+request estimate and a matched-context comparison protocol for plain BM25,
+Somnia retrieval, and Somnia with consolidation.
 
 Use Node.js 22 or newer. Set `git config core.hooksPath .githooks` in the
 checkout to validate staged Git objects and the complete outbound commit range.

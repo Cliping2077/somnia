@@ -32,6 +32,11 @@ The Somnia sleep row estimates idle time from the conversation status in the cli
 The `memory` tool's `state` action shows the actual consolidation state and
 configured idle interval.
 
+When a successful background pass leaves eligible episodes queued, the next idle
+pass observes the same cooldown. Foreground activity cancels the pending pass.
+Each model call accepts up to 60 total excerpts, using any spare room for recent
+replay. Manual `memory dream` and `memory wash` can resume their pending batches.
+
 ## Uninstall
 
 Remove the bundle in the DSH Plugin Manager. Memory data stays in `~/.dsh/memory`.

@@ -1,0 +1,92 @@
+{
+  "mode": "live",
+  "provenance": {
+    "candidate": "Gemini-prepared Somnia v1.2.0 pre-release candidate",
+    "comparisonStatus": "exploratory; unsuitable for comparative claims",
+    "limitations": [
+      "The Somnia-only consolidation prompt contained examples that overlapped with selected LoCoMo questions.",
+      "The runner allowed fallback after an accepted window; per-window engine outcomes were not recorded.",
+      "This archive describes the pre-release run. The corrected runner rejects fallback windows, and the cleaned candidate has not been rerun against the API."
+    ]
+  },
+  "dataset": "snap-research/locomo@3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376",
+  "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+  "model": "deepseek-flash",
+  "questions": [
+    [
+      "conv-26",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    [
+      "conv-43",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    [
+      "conv-50",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  ],
+  "plan": {
+    "conversations": 3,
+    "questions": 12,
+    "requests": 45,
+    "consolidations": 9,
+    "estimatedUncachedUsd": 0.1940121,
+    "conservativeUsd": 0.5438435999999999
+  },
+  "maxUsd": 0.6,
+  "scoring": "normalized exact match + stemmed tokenF1",
+  "results": {
+    "noMemory": {
+      "questions": 12,
+      "correct": 0,
+      "accuracy": 0,
+      "tokenF1": 0,
+      "answerInputTokens": 578,
+      "answerOutputTokens": 12,
+      "consolidationTokens": 0,
+      "consolidationCalls": 0,
+      "averageAnswerTokens": 49.166666666666664,
+      "averageEndToEndTokens": 49.166666666666664
+    },
+    "appendOnly": {
+      "questions": 12,
+      "correct": 4,
+      "accuracy": 0.3333333333333333,
+      "tokenF1": 0.5081,
+      "answerInputTokens": 304566,
+      "answerOutputTokens": 218,
+      "consolidationTokens": 0,
+      "consolidationCalls": 0,
+      "averageAnswerTokens": 25398.666666666668,
+      "averageEndToEndTokens": 25398.666666666668
+    },
+    "somnia": {
+      "questions": 12,
+      "correct": 5,
+      "accuracy": 0.4166666666666667,
+      "tokenF1": 0.4753,
+      "answerInputTokens": 18699,
+      "answerOutputTokens": 92,
+      "consolidationTokens": 92156,
+      "consolidationCalls": 9,
+      "averageAnswerTokens": 1565.9166666666667,
+      "averageEndToEndTokens": 9245.583333333334
+    }
+  }
+}

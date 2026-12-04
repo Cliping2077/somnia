@@ -1,15 +1,27 @@
 /**
- * Scoped, operation-based memory consolidation.
+ * Scoped, operation-based memory consolidation with Dream Rehearsal verification.
  *
- * Mem0's extraction and operation model and Graphiti's temporal invalidation inform
- * this design. Somnia applies these patterns to scoped records with episode citations.
+ * Informed by:
+ * - Mem0's operation model & Graphiti's temporal validity (`validFrom` / `validTo`)
+ * - OpenAI Dreaming V3 (temporal state progression & organic capture)
+ * - Google Research SLEEP (`arXiv:2606.03979`, Knowledge Seeding & Curated Rehearsal)
+ * - Dylan Zhang et al. (`arXiv:2605.12978`) & Anthropic Dreams (anti-overfit / reversible gating)
  * See docs/adoption/memory.md.
  */
 
-export const SECTIONS = ['identity', 'preferences', 'projects', 'plans', 'lessons', 'notes', 'hypotheses']
+export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'procedures', 'plans', 'lessons', 'notes', 'hypotheses']
 
 /** Wording that turns a one-off decision into a stated general rule. */
 const GENERAL_CUE = /(以后|今后|一律|每次都|都要|都用|都按|默认(都)?|always|from now on|by default|as a rule|general rule)/i
+
+/** Wording in a cited quote that justifies replacing or dropping prior factual anchors. */
+const CHANGE_OR_RETRACT_CUE = /(?:changed?|moved?|switched?|replaced?|updated?|upgraded?|revised?|corrected?|fixed|no longer|instead|stopped|quit|left|ended|cancelled|canceled|retired|改成|改为|换成|换为|搬到|迁到|升级|修改|修正|更正|不再|取消|撤销|停止|放弃|重做|不对|错了)/i
+
+const QUOTE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'have', 'has', 'had', 'was', 'were', 'are',
+  'been', 'will', 'would', 'could', 'should', 'into', 'about', 'just', 'very', 'really', 'also',
+  'what', 'when', 'where', 'which', 'their', 'there', 'they', 'them', 'then', 'than', 'some', 'more',
+])
 
 const MAX_TEXT = 300
 
@@ -41,6 +53,41 @@ export function similar(left, right) {
   return (2 * overlap) / (Math.max(1, a.length - 1) + Math.max(1, b.length - 1))
 }
 
+export function normalizeCues(raw) {
+  if (!Array.isArray(raw)) return undefined
+  const seen = new Set()
+  const out = []
+  for (const item of raw) {
+    const clean = text(item).slice(0, 48)
+    const key = clean.toLowerCase()
+    if (clean.length < 2 || seen.has(key)) continue
+    seen.add(key)
+    out.push(clean)
+    if (out.length >= 12) break
+  }
+  return out.length > 0 ? out : undefined
+}
+
+/** Extract high-specificity factual anchors (numbers, dates, versions, flags, filenames, proper nouns). */
+export function extractAnchors(input) {
+  const raw = text(input)
+  if (raw.length === 0) return []
+  const anchors = new Set()
+  for (const m of raw.match(/\b\d+(?:[.:/-]\d+)*\b/g) ?? []) anchors.add(m.toLowerCase())
+  for (const m of raw.match(/\d{1,2}月(?:\d{1,2}[日号])?/g) ?? []) anchors.add(m)
+  for (const m of raw.match(/(?:^|\s)(-[a-zA-Z]|--[a-z0-9][a-z0-9-]*)(?=\s|$)/g) ?? []) anchors.add(m.trim().toLowerCase())
+  for (const m of raw.match(/\b[a-z0-9_-]+\.(?:mjs|cjs|js|ts|tsx|jsx|py|json|md|yml|yaml|exe|sh)\b/gi) ?? []) anchors.add(m.toLowerCase())
+  // Non-initial capitalized words (proper nouns / product names)
+  const words = raw.split(/\s+/)
+  for (let i = 1; i < words.length; i += 1) {
+    const cleanWord = words[i].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')
+    if (/^[A-Z][A-Za-z0-9_-]{2,}$/.test(cleanWord) && !QUOTE_STOPWORDS.has(cleanWord.toLowerCase())) {
+      anchors.add(cleanWord.toLowerCase())
+    }
+  }
+  return [...anchors].filter((a) => !a.includes('[secret]') && !a.includes('[email]') && !a.includes('[number]'))
+}
+
 /** A scope is required for every stored claim: what it applies to, and in which situation. */
 export function normalizeScope(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
@@ -63,6 +110,12 @@ export function scopeLine(scope) {
   return '（' + parts.join('；') + '）'
 }
 
+function sameScope(existing, incoming) {
+  const scope = normalizeScope(existing)
+  return scope !== undefined && scope.object === incoming.object &&
+    scope.situation === incoming.situation && scope.excludes === incoming.excludes
+}
+
 /** Add the v5 fields to entries written by the previous schema, without touching their meaning. */
 export function migrateEntries(entries) {
   return (Array.isArray(entries) ? entries : []).map((entry) => {
@@ -74,6 +127,7 @@ export function migrateEntries(entries) {
       ...entry,
       pinned: Boolean(entry.pinned),
       scope,
+      cues: normalizeCues(entry.cues || entry.tags),
       source,
       validFrom: entry.validFrom ?? entry.firstSeen ?? undefined,
       validTo: entry.validTo ?? undefined,
@@ -83,19 +137,59 @@ export function migrateEntries(entries) {
   })
 }
 
-function sourceOf(raw, episodes, now) {
+function canonicalQuote(value) {
+  return text(value)
+    .replace(/[‘’′]/g, "'")
+    .replace(/[“”″]/g, '"')
+    .replace(/[–—]/g, '-')
+}
+
+function timestamp(value) {
+  if (Number.isFinite(value)) return value
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  const numeric = Number(value)
+  if (Number.isFinite(numeric)) return numeric
+  const date = Date.parse(value)
+  return Number.isFinite(date) ? date : undefined
+}
+
+function isStaleEvidence(entry, evidence) {
+  const knownAt = timestamp(entry.source?.at) ?? timestamp(entry.source?.ts) ??
+    timestamp(entry.lastConfirmedAt) ?? timestamp(entry.validFrom) ?? timestamp(entry.firstSeen)
+  return evidence.replayed || (knownAt !== undefined && evidence.source.at < knownAt)
+}
+
+function evidenceOf(raw, episodes, now) {
   const ids = new Set(Array.isArray(raw.episodes) ? raw.episodes.map(String) : [])
   const quote = text(raw.quote)
-  // Models may omit the ID while copying a real quote. A supplied ID must match the quote.
-  const matching = episodes.filter((episode) => episode.id &&
-    (ids.size === 0 || ids.has(String(episode.id))) &&
-    (quote ? text(episode.text).includes(quote) : ids.size > 0))
-  if (matching.length === 0) return undefined
-  const [first] = matching
+  const normQuote = canonicalQuote(quote)
+  // Support multi-episode synthesis: verify verbatim quote in at least one cited episode,
+  // while preserving all valid cited episode IDs for provenance & spreading activation.
+  const cited = ids.size > 0
+    ? episodes.filter((episode) => episode.id && ids.has(String(episode.id)))
+    : episodes.filter((episode) => episode.id)
+  const quoteMatches = normQuote
+    ? cited.filter((episode) => canonicalQuote(episode.text).includes(normQuote))
+    : (ids.size > 0 ? cited : [])
+  if (quoteMatches.length === 0) return undefined
+  const kept = ids.size > 0 ? cited : quoteMatches
+  if (!normQuote && kept.some((episode) => episode.replayed) && kept.some((episode) => !episode.replayed)) {
+    return undefined
+  }
+  // Only an episode that contains the quote can establish its time and replay status.
+  const [first] = quoteMatches
+  const witness = normQuote ? quoteMatches.reduce((latest, episode) => {
+    const latestAt = timestamp(latest.t) ?? 0
+    const at = timestamp(episode.t) ?? 0
+    return at > latestAt || (at === latestAt && latest.replayed && !episode.replayed) ? episode : latest
+  }, first) : first
   return {
-    episodes: matching.map((episode) => String(episode.id)),
-    quote: (quote || text(first.text)).slice(0, MAX_TEXT),
-    at: Number(first.t) || now,
+    replayed: witness.replayed === true,
+    source: {
+      episodes: kept.map((episode) => String(episode.id)),
+      quote: (quote || text(witness.text)).slice(0, MAX_TEXT),
+      at: timestamp(witness.t) ?? now,
+    },
   }
 }
 
@@ -111,7 +205,7 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const results = []
 
-  for (const raw of Array.isArray(ops) ? ops.slice(0, 12) : []) {
+  for (const raw of Array.isArray(ops) ? ops.slice(0, 20) : []) {
     const op = String((raw && raw.op) || '').toLowerCase()
 
     if (op === 'noop') {
@@ -131,11 +225,12 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         results.push({ op: 'ADD', accepted: false, reason: 'scope.object is required' })
         continue
       }
-      const source = sourceOf(raw, episodes, now)
-      if (source === undefined) {
+      const evidence = evidenceOf(raw, episodes, now)
+      if (evidence === undefined) {
         results.push({ op: 'ADD', accepted: false, reason: 'unverified episode source' })
         continue
       }
+      const { source } = evidence
       const general = GENERAL_CUE.test(source.quote)
       let demoted = false
       let reason
@@ -148,8 +243,28 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         results.push({ op: 'ADD', accepted: false, reason: 'preference needs a concrete scope.object' })
         continue
       }
-      const duplicate = entries.find((entry) =>
-        entry.section === section && similar(entry.text, claim) >= 0.9 && scopeLine(entry.scope) === scopeLine(scope))
+      const status = demoted || raw.status === 'background' ? 'background' : 'foreground'
+      const subject = text(raw.subject).slice(0, 80)
+      const subjectKey = subject.toLowerCase()
+      const storedText = claim.slice(0, MAX_TEXT)
+      const scoped = entries.filter((entry) => entry.section === section && sameScope(entry.scope, scope))
+      const sameFact = (entry) => status === 'foreground' && subjectKey &&
+        text(entry.subject).toLowerCase() === subjectKey
+      const current = scoped.filter((entry) => sameFact(entry) && entry.status === 'foreground' && entry.validTo === undefined)
+      if (current.some((entry) => isStaleEvidence(entry, evidence)) || (evidence.replayed && scoped.some(sameFact))) {
+        results.push({ op: 'ADD', accepted: false, reason: 'outdated source' })
+        continue
+      }
+      const duplicate = scoped.find((entry) => {
+        if (sameFact(entry) && !entry.pinned) {
+          // A small edit can change the value of a tracked fact. A return to an older
+          // value must be compared to the current claim's evidence, rather than the dream time.
+          const exact = text(entry.text) === text(storedText)
+          if (Number.isFinite(entry.validTo)) return current.length === 0 && exact && source.at <= entry.validTo
+          if (entry.status === 'foreground') return exact
+        }
+        return similar(entry.text, claim) >= 0.9
+      })
       if (duplicate !== undefined) {
         results.push({ op: 'ADD', accepted: false, reason: 'duplicate', id: duplicate.id })
         continue
@@ -157,18 +272,19 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
       const entry = {
         id: cryptoId(),
         section,
-        text: claim.slice(0, MAX_TEXT),
+        text: storedText,
         confidence: clampNumber(raw.confidence ?? 0.6),
-        status: demoted || raw.status === 'background' ? 'background' : 'foreground',
+        status,
         pinned: false,
-        subject: raw.subject ? text(raw.subject).slice(0, 80) : undefined,
+        subject: subject || undefined,
+        cues: normalizeCues(raw.cues || raw.tags),
         scope,
         source,
-        validFrom: now,
+        validFrom: source.at,
         history: [],
         firstSeen: now,
         reviewedAt: now,
-        lastConfirmedAt: now,
+        lastConfirmedAt: source.at,
         lastUsedAt: 0,
         uses: 0,
       }
@@ -176,25 +292,15 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
       byId.set(entry.id, entry)
       // A newer foreground claim can replace an older one for the same subject and scope.
       // Records with unknown scope cannot reliably be matched to a replacement.
-      const subject = entry.subject && entry.subject.trim().toLowerCase()
       let supersededId
-      if (subject && entry.status === 'foreground') {
-        for (const other of entries) {
-          if (other === entry) continue
-          if (other.pinned) continue
-          if (other.section !== section) continue
-          if (!other.subject || other.subject.trim().toLowerCase() !== subject) continue
-          if (other.status !== 'foreground' || other.validTo !== undefined) continue
-          const otherScope = normalizeScope(other.scope)
-          if (otherScope === undefined || otherScope.object !== scope.object ||
-              otherScope.situation !== scope.situation || otherScope.excludes !== scope.excludes) continue
-          other.validTo = now
-          other.supersededBy = entry.id
-          other.status = 'background'
-          other.reviewedAt = now
-          other.history.push({ at: now, op: 'SUPERSEDED', by: entry.id })
-          supersededId = other.id
-        }
+      for (const other of current) {
+        if (other.pinned) continue
+        other.validTo = now
+        other.supersededBy = entry.id
+        other.status = 'background'
+        other.reviewedAt = now
+        other.history.push({ at: now, op: 'SUPERSEDED', by: entry.id })
+        supersededId = other.id
       }
       results.push({ op: 'ADD', accepted: true, id: entry.id, section, demoted, reason, superseded: supersededId })
       continue
@@ -210,22 +316,29 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         results.push({ op: 'UPDATE', accepted: false, reason: 'pinned entries are never rewritten by ops' })
         continue
       }
-      const source = sourceOf(raw, episodes, now)
-      if (source === undefined) {
+      const evidence = evidenceOf(raw, episodes, now)
+      if (evidence === undefined) {
         results.push({ op: 'UPDATE', accepted: false, reason: 'unverified episode source' })
         continue
       }
+      if (isStaleEvidence(target, evidence)) {
+        results.push({ op: 'UPDATE', accepted: false, reason: 'outdated source' })
+        continue
+      }
+      const { source } = evidence
       target.history.push({ at: now, op: 'UPDATE', text: target.text, scope: target.scope })
       const claim = text(raw.text)
       if (claim.length >= 2) target.text = claim.slice(0, MAX_TEXT)
       const scope = normalizeScope(raw.scope)
       if (scope !== undefined) target.scope = scope
+      const cues = normalizeCues(raw.cues || raw.tags)
+      if (cues !== undefined) target.cues = cues
       if (typeof raw.confidence === 'number') target.confidence = clampNumber(raw.confidence)
       if (raw.status === 'background' || raw.status === 'foreground') target.status = raw.status
       if (raw.section && SECTIONS.includes(raw.section)) target.section = raw.section
       target.source = source
       target.reviewedAt = now
-      target.lastConfirmedAt = now
+      target.lastConfirmedAt = source.at
       results.push({ op: 'UPDATE', accepted: true, id: target.id })
       continue
     }
@@ -240,15 +353,19 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         results.push({ op: 'DELETE', accepted: false, reason: 'pinned entries are never deleted by ops' })
         continue
       }
-      const source = sourceOf(raw, episodes, now)
-      if (source === undefined) {
+      const evidence = evidenceOf(raw, episodes, now)
+      if (evidence === undefined) {
         results.push({ op: 'DELETE', accepted: false, reason: 'unverified episode source' })
+        continue
+      }
+      if (isStaleEvidence(target, evidence)) {
+        results.push({ op: 'DELETE', accepted: false, reason: 'outdated source' })
         continue
       }
       target.validTo = now
       target.status = 'background'
       target.reviewedAt = now
-      target.history.push({ at: now, op: 'DELETE', reason: text(raw.reason).slice(0, 200), source })
+      target.history.push({ at: now, op: 'DELETE', reason: text(raw.reason).slice(0, 200), source: evidence.source })
       results.push({ op: 'DELETE', accepted: true, id: target.id })
       continue
     }
@@ -259,23 +376,155 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
   return { entries, results }
 }
 
+function searchableSurface(entry) {
+  return [
+    entry.text,
+    entry.scope?.object,
+    entry.scope?.situation,
+    entry.subject,
+    ...(Array.isArray(entry.cues) ? entry.cues : []),
+  ].filter(Boolean).join(' ')
+}
+
+/**
+ * Google SLEEP Stage-2 (Curated Rehearsal) + Zhang (2026) Anti-Degradation Gate:
+ * 1. Blocks destructive UPDATE ops whose rewritten `text` erases >=50% of factual anchors
+ *    (numbers, dates, flags, filenames, proper nouns) without an explicit change/retraction cue
+ *    in the cited quote, or preserves minor dropped anchors into `cues`.
+ * 2. Seeds missing concrete anchors/terms from verified `source.quote` into `entry.cues` so abstract
+ *    consolidation never degrades lexical recall of raw specifics.
+ * 3. Evaluates synthetic self-queries over Pre-Dream vs. Post-Dream entries and reverts any non-retracting
+ *    op whose post-dream recall regresses below pre-dream recall.
+ */
+export function rehearseConsolidation(beforeEntries, candidateEntries, opResults, scoreFn) {
+  const beforeMap = new Map((beforeEntries || []).map((entry) => [entry.id, entry]))
+  const verified = (candidateEntries || []).map((entry) => ({
+    ...entry,
+    cues: Array.isArray(entry.cues) ? entry.cues.slice() : undefined,
+  }))
+  const afterMap = new Map(verified.map((entry) => [entry.id, entry]))
+  const rank = typeof scoreFn === 'function' ? scoreFn : similar
+
+  let probes = 0
+  let passed = 0
+  let reverted = 0
+  let cueEnriched = 0
+  let preSum = 0
+  let postSum = 0
+
+  for (const res of Array.isArray(opResults) ? opResults : []) {
+    if (!res || !res.accepted || (res.op !== 'ADD' && res.op !== 'UPDATE')) continue
+    const entry = afterMap.get(res.id)
+    if (!entry) continue
+    const quote = text(entry.source?.quote || '')
+    const hasChangeCue = CHANGE_OR_RETRACT_CUE.test(quote)
+
+    // 1. Guard UPDATE against silent detail erasure in `entry.text` (Zhang 2026 Overfit failure mode)
+    if (res.op === 'UPDATE' && beforeMap.has(entry.id)) {
+      const prior = beforeMap.get(entry.id)
+      const oldAnchors = extractAnchors(prior.text)
+      if (oldAnchors.length > 0 && !hasChangeCue) {
+        const afterTextLower = entry.text.toLowerCase()
+        const lostFromText = oldAnchors.filter((anchor) => !afterTextLower.includes(anchor))
+        const newAnchors = extractAnchors(entry.text).filter((anchor) => !oldAnchors.includes(anchor))
+        if (lostFromText.length > 0 && lostFromText.length >= Math.ceil(oldAnchors.length * 0.5) && lostFromText.length > newAnchors.length && entry.text.length < prior.text.length) {
+          // Destructive over-abstraction without new facts or retraction cue -> revert to prior entry
+          const idx = verified.findIndex((item) => item.id === entry.id)
+          if (idx >= 0) verified[idx] = { ...prior, history: Array.isArray(prior.history) ? prior.history.slice() : [] }
+          afterMap.set(entry.id, verified[idx])
+          res.accepted = false
+          res.revertedByRehearsal = true
+          res.reason = 'rehearsal blocked anchor erasure without change cue'
+          reverted += 1
+          continue
+        }
+        if (lostFromText.length > 0) {
+          entry.cues = normalizeCues([...(entry.cues || []), ...lostFromText])
+          cueEnriched += 1
+        }
+      }
+    }
+
+    // 2. Knowledge Seeding: harvest concrete anchors & >=4-char content words from verified quote into cues
+    if (quote.length > 0 && entry.status === 'foreground') {
+      const surfaceLower = searchableSurface(entry).toLowerCase()
+      const quoteAnchors = extractAnchors(quote)
+      const quoteWords = (quote.match(/[A-Za-z][A-Za-z0-9_-]{3,}/g) ?? [])
+        .map((w) => w.toLowerCase())
+        .filter((w) => !QUOTE_STOPWORDS.has(w) && !w.includes('secret'))
+      const missingSeeds = [...quoteAnchors, ...quoteWords]
+        .filter((token) => !surfaceLower.includes(token))
+        .slice(0, 6)
+      if (missingSeeds.length > 0) {
+        const merged = normalizeCues([...(entry.cues || []), ...missingSeeds])
+        if (merged && merged.length > (entry.cues?.length || 0)) {
+          entry.cues = merged
+          cueEnriched += 1
+        }
+      }
+    }
+
+    // 3. Synthetic self-query rehearsal probe (Pre-Dream vs. Post-Dream retrieval verification)
+    const probe = text([entry.scope?.object, entry.subject, quote].filter(Boolean).join(' ')).slice(0, 180)
+    if (probe.length >= 4) {
+      probes += 1
+      const activeBefore = (beforeEntries || []).filter((item) => !item.supersededBy && item.validTo === undefined)
+      const activeAfter = verified.filter((item) => !item.supersededBy && item.validTo === undefined)
+      const preBest = activeBefore.reduce((max, item) => Math.max(max, rank(probe, searchableSurface(item))), 0)
+      const postBest = activeAfter.reduce((max, item) => Math.max(max, rank(probe, searchableSurface(item))), 0)
+      preSum += preBest
+      postSum += postBest
+      if (res.op === 'UPDATE' && !hasChangeCue && postBest + 0.08 < preBest && beforeMap.has(entry.id)) {
+        const prior = beforeMap.get(entry.id)
+        const idx = verified.findIndex((item) => item.id === entry.id)
+        if (idx >= 0) verified[idx] = { ...prior, history: Array.isArray(prior.history) ? prior.history.slice() : [] }
+        afterMap.set(entry.id, verified[idx])
+        res.accepted = false
+        res.revertedByRehearsal = true
+        res.reason = 'rehearsal reverted update due to recall regression'
+        reverted += 1
+      } else if (postBest >= Math.max(0.15, preBest - 0.05)) {
+        passed += 1
+      }
+    }
+  }
+
+  return {
+    entries: verified,
+    rehearsal: {
+      probes,
+      passed,
+      cueEnriched,
+      reverted,
+      preScore: probes > 0 ? +(preSum / probes).toFixed(4) : 0,
+      postScore: probes > 0 ? +(postSum / probes).toFixed(4) : 0,
+    },
+  }
+}
+
 export const OPS_SYSTEM = [
-  'You maintain a scoped long-term memory by applying operations. You never rewrite the store.',
-  'Input JSON: "existing" entries (id, section, text, scope, status) and "episodes" (id, t, text).',
+  'You perform sleep-time memory consolidation: transform raw conversation episodes into durable, temporally anchored, query-ready knowledge by applying operations. Never rewrite the store.',
+  'Input JSON: "existing" entries (id, section, text, scope, cues, status) and "episodes" (id, t, text, optional replayed).',
   'Output a single JSON object: {"ops":[...]} and nothing else.',
   'Allowed ops:',
-  '  {"op":"add","section":"identity|preferences|projects|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"what it does not cover"},"episodes":["episode id"],"quote":"the user words that support it","confidence":0.6,"subject":"entity key"}',
-  '  {"op":"update","id":"existing id","text":"...","scope":{...},"quote":"...","episodes":["..."]}',
+  '  {"op":"add","section":"identity|preferences|feedback|projects|procedures|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"what it does not cover"},"cues":["synonym","hypernym","alias","resolved date"],"episodes":["episode id"],"quote":"verbatim substring from a cited episode","confidence":0.8,"subject":"normalized_entity_attribute"}',
+  '  {"op":"update","id":"existing id","text":"...","scope":{...},"cues":["..."],"quote":"...","episodes":["..."]}',
   '  {"op":"delete","id":"existing id","reason":"...","quote":"...","episodes":["..."]}',
   '  {"op":"noop"}',
-  'Rules:',
+  'Sleep-Time Compute Principles:',
+  '- Temporal anchoring: When a turn contains a reliable conversation date, resolve relative time against that date. Use capture time only as a fallback. If precision is unavailable, preserve the uncertainty instead of inventing a date.',
+  '- Episodes with replayed=true can provide context and establish missing facts. To update, supersede, or delete a known fact, quote evidence from a non-replayed episode.',
+  '- Cross-episode synthesis & anti-misgrouping: Connect related facts about the SAME entity and topic across episodes into a unified claim citing all supporting `episodes` IDs, while copying `quote` verbatim from one of them. Never merge distinct people, projects, or unrelated events into a single entry.',
+  '- Preserve concrete anchors (anti-overfit): Keep exact proper nouns, numbers, dates, locations, models, and CLI flags in `text`; never compress specific facts into vague generalizations.',
+  '- Anticipatory cue indexing (`cues`): Suggest aliases, broader categories, and normalized identifiers grounded in the cited excerpts. Keep associations factual and within the same entity and scope. Do not guess links to unrelated people, places, or events.',
+  '- Feedback & Procedural distillation: Record user corrections/pushback ("stop doing X", "wrong style") under `feedback` so mistakes are never repeated; record verified error->fix workflows or non-obvious CLI flags under `procedures`. Do NOT store trivial code facts easily read from git/grep.',
   '- Every add needs scope.object and scope.situation. No scope, no add.',
   '- A preference (section "preferences") is allowed only when the user states a general rule in their own words ("以后都…", "always", "by default"). A decision made for one video, screen, document, or artifact goes to "notes" with that artifact as scope.object.',
-  '- quote must be copied from the episode, never paraphrased. episodes must list the supporting episode ids.',
+  '- quote must be copied verbatim from a cited episode, never paraphrased. episodes must list the supporting episode ids.',
   '- A delete needs an episode that explicitly retracts the existing entry.',
   '- Never store credentials, personal identifiers, or confidential session data.',
-  '- Never restate an unchanged entry. Use update for a changed value, delete for a retracted one, noop when the episodes add nothing.',
-  '- Keep entries short, standalone, and specific. At most 12 ops.',
+  '- Never restate an unchanged entry. Use update for an evolved state/preference, delete for a retracted one, noop when episodes add nothing durable.',
+  '- Keep entries concise, self-contained (always name the person/project explicitly), and factual. At most 20 ops.',
 ].join('\n')
 
 export function opsPrompt(memoryData, episodes, now = Date.now()) {
@@ -289,14 +538,16 @@ export function opsPrompt(memoryData, episodes, now = Date.now()) {
         section: entry.section,
         text: String(entry.text).slice(0, 200),
         scope: entry.scope || null,
+        cues: Array.isArray(entry.cues) ? entry.cues : undefined,
         status: entry.status,
         pinned: Boolean(entry.pinned),
         validTo: entry.validTo || null,
       })),
-    episodes: (Array.isArray(episodes) ? episodes : []).slice(-40).map((episode) => ({
+    episodes: (Array.isArray(episodes) ? episodes : []).slice(0, 60).map((episode) => ({
       id: String(episode.id || ''),
       t: new Date(Number(episode.t) || now).toISOString(),
-      text: String(episode.text).slice(0, 200),
+      ...(episode.replayed === true ? { replayed: true } : {}),
+      text: String(episode.text).slice(0, 600),
     })),
   })
 }

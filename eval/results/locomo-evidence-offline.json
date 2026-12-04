@@ -1,0 +1,133 @@
+{
+  "datasetSha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+  "mode": "offline-evidence-retrieval",
+  "conversations": 10,
+  "questions": 1527,
+  "maxBytes": 2000,
+  "maxPassages": 10,
+  "excluded": {
+    "otherCategory": 446,
+    "noEvidence": 4,
+    "unavailableEvidence": 9
+  },
+  "results": {
+    "recency": {
+      "any": 17,
+      "all": 14,
+      "meanEvidenceRecall": 0.01,
+      "meanContextBytes": 1599
+    },
+    "bm25": {
+      "any": 928,
+      "all": 764,
+      "meanEvidenceRecall": 0.548,
+      "meanContextBytes": 1688
+    },
+    "somnia": {
+      "any": 930,
+      "all": 763,
+      "meanEvidenceRecall": 0.5487,
+      "meanContextBytes": 1698
+    }
+  },
+  "pairedAny": {
+    "both": 920,
+    "somniaOnly": 10,
+    "bm25Only": 8,
+    "neither": 589
+  },
+  "byCategory": {
+    "1": {
+      "questions": 278,
+      "results": {
+        "recency": {
+          "any": 2,
+          "all": 0,
+          "meanEvidenceRecall": 0.0036,
+          "meanContextBytes": 1635
+        },
+        "bm25": {
+          "any": 125,
+          "all": 19,
+          "meanEvidenceRecall": 0.2286,
+          "meanContextBytes": 1704
+        },
+        "somnia": {
+          "any": 126,
+          "all": 19,
+          "meanEvidenceRecall": 0.2317,
+          "meanContextBytes": 1705
+        }
+      }
+    },
+    "2": {
+      "questions": 320,
+      "results": {
+        "recency": {
+          "any": 3,
+          "all": 3,
+          "meanEvidenceRecall": 0.0094,
+          "meanContextBytes": 1574
+        },
+        "bm25": {
+          "any": 218,
+          "all": 197,
+          "meanEvidenceRecall": 0.6482,
+          "meanContextBytes": 1691
+        },
+        "somnia": {
+          "any": 219,
+          "all": 197,
+          "meanEvidenceRecall": 0.6497,
+          "meanContextBytes": 1703
+        }
+      }
+    },
+    "3": {
+      "questions": 89,
+      "results": {
+        "recency": {
+          "any": 2,
+          "all": 1,
+          "meanEvidenceRecall": 0.014,
+          "meanContextBytes": 1616
+        },
+        "bm25": {
+          "any": 34,
+          "all": 17,
+          "meanEvidenceRecall": 0.2747,
+          "meanContextBytes": 1677
+        },
+        "somnia": {
+          "any": 33,
+          "all": 16,
+          "meanEvidenceRecall": 0.2663,
+          "meanContextBytes": 1689
+        }
+      }
+    },
+    "4": {
+      "questions": 840,
+      "results": {
+        "recency": {
+          "any": 10,
+          "all": 10,
+          "meanEvidenceRecall": 0.0119,
+          "meanContextBytes": 1594
+        },
+        "bm25": {
+          "any": 551,
+          "all": 531,
+          "meanEvidenceRecall": 0.6444,
+          "meanContextBytes": 1682
+        },
+        "somnia": {
+          "any": 552,
+          "all": 531,
+          "meanEvidenceRecall": 0.645,
+          "meanContextBytes": 1694
+        }
+      }
+    }
+  }
+}

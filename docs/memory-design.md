@@ -108,51 +108,46 @@ Self-review limits: these are public abstracts/pages, not full reproductions; no
 that Somnia matches their reported scores. The LoCoMo protocol below is retrieval-only and
 uses a different metric from published QA accuracy.
 
-## Measured results (LoCoMo, retrieval-only)
+## Matched-budget LoCoMo evidence retrieval
 
-Protocol: 10 conversations, 50 questions each (500 questions), top-10 retrieval. A hit means
-the retrieved context contains a gold evidence `dia_id` or the gold answer string. This
-measures retrieval, not answer accuracy; it is not comparable to published LoCoMo QA scores.
+The offline check uses the same 1,527 questions with verifiable evidence from
+all 10 conversations for each ranking. It allows up to 10 excerpts and 2,000
+UTF-8 bytes per question. A hit requires the exact annotated evidence `dia_id`.
+The report counts questions with any and all gold turns and lists the exclusions.
 
-| System | Evidence recall@10 | Avg context chars |
-|---|---|---|
-| Recency window (last 10 turns) | 0.018 | 1392 |
-| Fixed 2000-char summary | 0.148 | 2000 |
-| v3 recall + BM25 | 0.588 | 1511 |
+| Ranking in the candidate checkout | At least one gold turn | All gold turns | Mean context bytes |
+|---|---:|---:|---:|
+| Recent turns | 17/1,527 | 14/1,527 | 1,599 |
+| Standalone BM25 | 1,079/1,527 | 881/1,527 | 1,725 |
+| Somnia episode recall | 1,163/1,527 | 966/1,527 | 1,754 |
 
-Run: `node eval/locomo-eval.mjs 50`. The retrieval result is the measurable claim; no claim
-is made about end-to-end QA.
+The earlier checkout used the same dataset, limits and evaluator. Somnia
+retrieved at least one gold turn on 930 questions and all gold turns on 763.
+For category 1, complete coverage was 19 of 278 questions in the earlier
+checkout and 51 of 278 in the candidate. Changes to the tokenizer affect both
+BM25 and Somnia, so this comparison captures the combined retrieval changes.
+[Candidate report](../eval/results/locomo-evidence-candidate.json) · [Historical report](../eval/results/locomo-evidence-offline.json)
 
-Per-step retrieval: the adapter listens to `agent/pre-step` and prepends relevant memories
-(marker `[long-term memory]`) to the messages entering a step; superseded entries are excluded
-from the injected block, and steps that already carry the marker are not re-injected. The handler
-(including `next()` delegation and the guard) is unit-tested in `test-adapter.mjs`.
+After downloading the pinned corpus using the instructions printed by
+`node eval/fetch-datasets.mjs`, run `node eval/locomo-evidence.mjs`. The evaluator
+measures passage retrieval. The archived DeepSeek pilot separately records model
+answers from a pre-release prompt with examples that overlapped its selected
+questions, which makes its accuracy unsuitable for comparing systems.
+[Archived candidate pilot](../eval/results/deepseek-locomo-pilot-v1.2.0-candidate.json)
+
+Invisible injection & recall: the adapter injects pinned, profile (`identity`/`preferences`/`feedback`),
+and context-ranked summary entries via the hidden `systemPrompt` section (`memory:index`) and exposes
+on-demand `recall` (with optional `contextWindow`) through the `memory` tool—never prepending visible
+user-role bubbles into `agent/pre-step` (guarded by regression test in `test-adapter.mjs`).
 
 ## Reproducible evaluation
 
-`node eval/run-all.mjs` runs the full suite and writes `eval/results.json` (exit code
-non-zero on any failure). `eval/locomo-eval.mjs` uses the downloaded `eval/locomo10.json`
-(LoCoMo, CC BY-NC 4.0, retrieval metric only).
-
-External benchmark status: LoCoMo (CC BY-NC 4.0) and LongMemEval-S (MIT) are downloaded
-and run. LongMemEval-S result is **session-level retrieval recall** (top-10 episodes → sessions,
-hit any gold `answer_session_ids`), not end-to-end QA accuracy; it is therefore not comparable
-to the paper's QA scores, which use a reader + judge.
-
-LongMemEval-S (500 instances, retrieval only):
-
-| question_type | n | session recall@10ep | session recall@20ep |
-|---|---|---|---|
-| single-session-user | 70 | 0.986 | 1.000 |
-| single-session-assistant | 56 | 1.000 | 1.000 |
-| single-session-preference | 30 | 0.767 | 0.833 |
-| multi-session | 133 | 0.962 | 0.970 |
-| temporal-reasoning | 133 | 0.940 | 0.955 |
-| knowledge-update | 78 | 1.000 | 1.000 |
-| **overall** | 500 | **0.958** | **0.970** |
-
-`single-session-preference` is the weak type and is the one a semantic/embedding retriever
-should lift; lexical + BM25 tops out near 0.83 on it.
+`npm test` runs the offline verification suite without the benchmark datasets.
+The exact turn-ID evaluator above takes the downloaded `eval/locomo10.json`.
+After obtaining LongMemEval-S, run `node eval/longmemeval-eval.mjs 500 10` to
+measure **session-level retrieval recall**. The script maps the top 10 retrieved
+episodes to sessions and checks whether at least one session ID matches the
+labeled `answer_session_ids`.
 
 ## Self-review (known gaps)
 
