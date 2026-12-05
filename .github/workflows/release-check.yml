@@ -1,6 +1,9 @@
 name: Release checks
 
 on:
+  push:
+    branches: [release/v1.3.0-assets]
+    paths: [.github/workflows/release-check.yml]
   workflow_dispatch:
     inputs:
       base_commit:
@@ -19,9 +22,9 @@ jobs:
     if: >-
       github.repository == 'Cliping2077/somnia' &&
       github.ref == 'refs/heads/release/v1.3.0-assets' &&
-      github.actor == 'Cliping2077' &&
-      github.triggering_actor == 'Cliping2077' &&
-      inputs.base_commit == 'a9ddc92c421f57a8b5350b3f7064d3f1108b75f2'
+      ((github.event_name == 'push' && github.event.before == '58fa9bd01222e29e67b46ea494fe3331bbd1bad6' && !github.event.forced) ||
+       (github.event_name == 'workflow_dispatch' && github.actor == 'Cliping2077' &&
+        github.triggering_actor == 'Cliping2077' && inputs.base_commit == 'a9ddc92c421f57a8b5350b3f7064d3f1108b75f2'))
     runs-on: windows-latest
     timeout-minutes: 5
     permissions:
