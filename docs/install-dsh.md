@@ -2,7 +2,21 @@
 
 Somnia ships as a DeepSeek Harness bundle named `dsh-plugin-sleep-memory`.
 
-## Install a local bundle
+## Install from the release ZIP
+
+1. [Download the DeepSeek Harness plugin ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip).
+2. Unzip it into a folder you’ll keep. In DeepSeek Harness, open **Plugins**, choose the local bundle install option, and select the extracted `dsh-memory` folder.
+3. Check that the bundle and its `memory` plugin are enabled. Restart Harness if it asks.
+
+The plugin ZIP contains the installable bundle. The release’s source archives are for development.
+
+## 中文安装
+
+1. [下载 DeepSeek Harness 插件 ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip)。
+2. 解压到一个会保留的位置。在 DeepSeek Harness 的 **插件** 页面选择安装本地插件包，再选中解压后的 `dsh-memory` 文件夹。
+3. 确认插件包及其 `memory` 插件已启用。如果界面提示重启，重启 Harness 即可。
+
+## Install a local bundle from source
 
 1. In the DeepSeek Harness **Plugins** page, install a local bundle using the
    absolute path of the checkout's `packages/dsh-memory` directory. Keep the
