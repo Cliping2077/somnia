@@ -4,153 +4,131 @@ on:
   push:
     branches: [release/v1.3.0-assets]
     paths: [.github/workflows/release-check.yml]
-  workflow_dispatch:
-    inputs:
-      base_commit:
-        description: Verified ancestor commit SHA for the release changes
-        required: true
-        type: string
 
 permissions: {}
 
-concurrency:
-  group: somnia-upload-v1.3.0
-  cancel-in-progress: false
-
 jobs:
-  upload:
+  publish:
     if: >-
       github.repository == 'Cliping2077/somnia' &&
       github.ref == 'refs/heads/release/v1.3.0-assets' &&
-      ((github.event_name == 'push' && github.event.before == '58fa9bd01222e29e67b46ea494fe3331bbd1bad6' && !github.event.forced) ||
-       (github.event_name == 'workflow_dispatch' && github.actor == 'Cliping2077' &&
-        github.triggering_actor == 'Cliping2077' && inputs.base_commit == 'a9ddc92c421f57a8b5350b3f7064d3f1108b75f2'))
-    runs-on: windows-latest
+      github.event.before == '2ccdef6114b7b94b8bbe9e96f5c6e35773309bf0' &&
+      !github.event.forced
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       actions: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: fbbe6fe2f1c1c056d68934617979d148a9e2e6b8
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.14.6'
-          architecture: x64
-      - name: Verify exact release tree
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = fbbe6fe2f1c1c056d68934617979d148a9e2e6b8
-          test "$(git rev-parse 'HEAD^{tree}')" = 495c7b622d086bac495c43e03402283794079de1
-      - name: Attach verified archives to the existing draft
+      - name: Publish the verified draft and check public downloads
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           import hashlib
-          import io
           import json
           import os
-          from pathlib import PurePosixPath
-          import subprocess
-          import zipfile
+          import time
+          import urllib.error
           import urllib.request
 
-          def git(*args):
-              return subprocess.check_output(["git", *args])
-
-          entries = {}
-          for record in git("ls-tree", "-rz", "HEAD").split(b"\0"):
-              if not record:
-                  continue
-              meta, name_bytes = record.split(b"\t", 1)
-              mode, kind, oid = meta.decode().split()
-              name = name_bytes.decode()
-              path = PurePosixPath(name)
-              assert kind == "blob" and mode in ("100644", "100755")
-              assert not path.is_absolute() and ".." not in path.parts and "\\" not in name and ":" not in name
-              data = git("cat-file", "blob", oid)
-              assert hashlib.sha1(f"blob {len(data)}".encode() + b"\0" + data).hexdigest() == oid
-              entries[name] = (int(mode, 8), data)
-
-          bundle = "packages/dsh-memory/"
-          manifest = json.loads(entries[bundle + "package.json"][1])
-          assert manifest["version"] == "1.3.0"
-          dsh = {name: entries[bundle + name] for name in ["package.json", *manifest["files"]]}
-
-          def archive(folder, files):
-              buffer = io.BytesIO()
-              with zipfile.ZipFile(buffer, "w") as output:
-                  output.comment = b"7f0e9ce8273c1810180a32cda47ba7d0b46ff25f"
-                  for name, (mode, data) in files.items():
-                      entry = zipfile.ZipInfo(f"{folder}/{name}", (2026, 12, 5, 17, 5, 3))
-                      entry.create_system = 3
-                      entry.external_attr = mode << 16
-                      entry.compress_type = zipfile.ZIP_DEFLATED
-                      output.writestr(entry, data)
-              return buffer.getvalue()
-
-          archives = {
-              "somnia-dsh-v1.3.0.zip": archive("dsh-memory", dsh),
-              "somnia-multi-client-v1.3.0.zip": archive("somnia-v1.3.0", entries),
-          }
+          repository = "Cliping2077/somnia"
+          api = f"repos/{repository}"
+          head = "fbbe6fe2f1c1c056d68934617979d148a9e2e6b8"
+          base = "8ef8794266804c8c54f1c63d1a9f18775e85f6a6"
+          version = "v1.3.0"
+          release_path = f"{api}/releases/470498183"
           expected = {
-              "somnia-dsh-v1.3.0.zip": "0a0806f6fc3cc4652fa6d54f5155b33435374883472bb6f400bf681792f1b961",
-              "somnia-multi-client-v1.3.0.zip": "8b04631e96a73e5cc55f9d7bb5f258acfe1a9f06f25e46aa0d4e88224411aff9",
+              "somnia-dsh-v1.3.0.zip": (51953, "0a0806f6fc3cc4652fa6d54f5155b33435374883472bb6f400bf681792f1b961"),
+              "somnia-multi-client-v1.3.0.zip": (401578, "8b04631e96a73e5cc55f9d7bb5f258acfe1a9f06f25e46aa0d4e88224411aff9"),
           }
-          for name, data in archives.items():
-              calculated = hashlib.sha256(data).hexdigest()
-              print(f"{name} {len(data)} bytes SHA256 {calculated}", flush=True)
-              assert calculated == expected[name], "Archive does not match the verified release package"
 
-          if os.environ.get("GITHUB_ACTIONS") == "true":
-              api = "repos/Cliping2077/somnia"
-              release_id = 470498183
-              head = "fbbe6fe2f1c1c056d68934617979d148a9e2e6b8"
+          class RejectRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, request, response, code, message, headers, new_url):
+                  return None
 
-              class RejectRedirect(urllib.request.HTTPRedirectHandler):
-                  def redirect_request(self, request, response, code, message, headers, new_url):
-                      return None
+          opener = urllib.request.build_opener(RejectRedirect())
 
-              opener = urllib.request.build_opener(RejectRedirect())
+          def github(path, method="GET", payload=None):
+              headers = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "Somnia-Publish-Release",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              }
+              data = None if payload is None else json.dumps(payload).encode()
+              request = urllib.request.Request(f"https://api.github.com/{path}", data, headers, method=method)
+              with opener.open(request, timeout=20) as response:
+                  return json.load(response)
 
-              def github(path, data=None):
-                  url = (f"https://uploads.github.com/{path}" if data is not None
-                         else f"https://api.github.com/{path}")
-                  headers = {
-                      "Accept": "application/vnd.github+json",
-                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-                      "User-Agent": "Somnia-Release-Assets",
-                      "X-GitHub-Api-Version": "2022-11-28",
-                  }
-                  if data is not None:
-                      headers["Content-Type"] = "application/zip"
-                  with opener.open(urllib.request.Request(url, data, headers), timeout=30) as response:
-                      return json.load(response)
+          def confirm_assets(release):
+              assets = {asset["name"]: asset for asset in release["assets"]}
+              assert assets.keys() == expected.keys()
+              for name, (size, digest) in expected.items():
+                  asset = assets[name]
+                  assert asset["state"] == "uploaded" and asset["size"] == size
+                  assert asset["digest"] == "sha256:" + digest
 
-              run = github(f"{api}/actions/runs/47546193104")
-              assert run["head_sha"] == head and run["conclusion"] == "success"
-              release = github(f"{api}/releases/{release_id}")
-              assert release["draft"] and release["tag_name"] == "v1.3.0"
+          for run_id, commit in [(47546193104, head), (47566926511, "2ccdef6114b7b94b8bbe9e96f5c6e35773309bf0")]:
+              run = github(f"{api}/actions/runs/{run_id}")
+              assert run["head_sha"] == commit and run["conclusion"] == "success"
+
+          branch = github(f"{api}/git/ref/heads/fix/v1.3-release-readiness")
+          assert branch["object"]["sha"] == head
+          current_main = github(f"{api}/git/ref/heads/main")
+          assert current_main["object"]["sha"] == base
+          pull = github(f"{api}/pulls/4")
+          assert pull["state"] == "open" and pull["head"]["sha"] == head and pull["base"]["sha"] == base
+          assert pull["node_id"] == "PR_kwDOVxVtDM8AAAABUZn2_g"
+          release = github(release_path)
+          assert release["tag_name"] == version and not release["prerelease"]
+          confirm_assets(release)
+
+          if release["draft"]:
               assert release["target_commitish"] == "fix/v1.3-release-readiness"
-              branch = github(f"{api}/git/ref/heads/fix/v1.3-release-readiness")
-              assert branch["object"]["sha"] == head
-              existing = {asset["name"]: asset for asset in release["assets"]}
-              assert existing.keys() <= expected.keys()
+              title = "Somnia v1.3.0 \u2014 Multi-client memory"
+              assert release["name"] == title
+              root = f"https://github.com/{repository}"
+              notes = release["body"].replace(f"{root}#copy-a-legacy-deepseek-harness-store",
+                                              f"{root}/blob/{version}/README.md#copy-a-legacy-deepseek-harness-store")
+              notes = notes.replace(f"{root}/blob/main/README.zh.md#", f"{root}/blob/{version}/README.zh.md#")
+              release = github(release_path, "PATCH", {"draft": False, "make_latest": "true",
+                                                       "target_commitish": head, "body": notes})
 
-              def check(asset, name):
-                  assert asset["state"] == "uploaded" and asset["name"] == name
-                  assert asset["digest"] == "sha256:" + expected[name] and asset["size"] == len(archives[name])
+          assert not release["draft"] and release["tag_name"] == version and release["published_at"]
+          confirm_assets(release)
+          print("Published Somnia v1.3.0 on GitHub.", flush=True)
 
-              for name in existing:
-                  check(existing[name], name)
-              for name, data in archives.items():
-                  if name not in existing:
-                      asset = github(f"{api}/releases/{release_id}/assets?name={name}", data=data)
-                      check(asset, name)
-                      print(f"{name} verified on GitHub", flush=True)
+          tag = github(f"{api}/git/ref/tags/{version}")["object"]
+          if tag["type"] == "tag":
+              tag = github(f"{api}/git/tags/{tag['sha']}")["object"]
+          assert tag["type"] == "commit" and tag["sha"] == head
+
+          for name, (size, digest) in expected.items():
+              url = f"https://github.com/{repository}/releases/download/{version}/{name}"
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(url, timeout=20) as response:
+                          data = response.read(size + 1)
+                      assert len(data) == size and hashlib.sha256(data).hexdigest() == digest
+                      print(f"{name}: public download checked", flush=True)
+                      break
+                  except urllib.error.HTTPError as error:
+                      if error.code != 404 or attempt == 2:
+                          raise
+                      time.sleep(4)
+
+          if pull["draft"]:
+              mutation = """mutation($id: ID!) {
+                markPullRequestReadyForReview(input: {pullRequestId: $id}) {
+                  pullRequest { isDraft headRefOid }
+                }
+              }"""
+              result = github("graphql", "POST", {"query": mutation, "variables": {"id": pull["node_id"]}})
+              pr = result.get("data", {}).get("markPullRequestReadyForReview", {}).get("pullRequest", {})
+              assert not result.get("errors") and pr.get("isDraft") is False and pr.get("headRefOid") == head
+              print("Verified pull request #4 marked ready.", flush=True)
           PY
