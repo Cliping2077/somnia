@@ -27,6 +27,42 @@ const packages = [
       'locale/zh.json',
     ],
   },
+  {
+    directory: 'mcp',
+    name: '@somnia/mcp',
+    files: [
+      'bin.js',
+      'consolidate.js',
+      'core.js',
+      'file-memory.js',
+      'hook-runner.js',
+      'index.js',
+      'llm.js',
+    ],
+  },
+  {
+    directory: 'claude-memory',
+    name: 'claude-plugin-sleep-memory',
+    files: [
+      'consolidate.js',
+      'core.js',
+      'file-memory.js',
+      'hooks/hooks.json',
+      'hooks/register.js',
+      'plugin.manifest.json',
+      'statusline.js',
+    ],
+  },
+  {
+    directory: 'gemini-memory',
+    name: 'gemini-plugin-sleep-memory',
+    files: [
+      'consolidate.js',
+      'core.js',
+      'file-memory.js',
+      'statusline.js',
+    ],
+  },
 ]
 
 function run(command, args, options, failure) {

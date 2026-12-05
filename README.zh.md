@@ -1,18 +1,90 @@
 # Somnia
 
-Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。新任务可以打断后台整理，用户也可以查看报告、从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
+Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。用户可以查看整理报告，也可以从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
 
-[**下载 DeepSeek Harness 插件（ZIP）**](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip) · [安装说明](docs/install-dsh.md#中文安装) · [English](README.md)
+[English](README.md)
 
-解压后保留 `dsh-memory` 文件夹，在 DeepSeek Harness 的 **插件** 页面选择安装本地插件包，选中该文件夹即可。开发适配器可下载[源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip)。
+## 下载与首次运行
 
-[**按客户端看演示**](https://cliping2077.github.io/somnia/#zh) · 切换查看 DeepSeek Harness、Codex、Claude、Antigravity 等客户端的效果。
+如果你使用 DeepSeek Harness，请[下载 v1.3.0 插件 ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)。解压后，在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹。参见[稳定版发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.3.0)和 [DSH 安装指南](docs/install-dsh.md)。
+
+### 客户端图鉴
+
+在[互动睡眠指示器演示](https://cliping2077.github.io/somnia/#zh)中切换客户端，用示例数据比较显示效果。解压预览版 ZIP 后，用浏览器打开 `examples/sleep-indicator.html` 即可操作。演示可以离线打开。
+
+<details>
+<summary>查看各客户端的功能和安装目标</summary>
+
+DeepSeek Harness 和 Codex 已用合成数据在真实客户端中验证。其他 MCP 接入和终端动效仍处于预览阶段。
+
+| 客户端 | 记忆接入 | 睡眠提示 |
+| --- | --- | --- |
+| [DeepSeek Harness](https://cliping2077.github.io/somnia/#zh:deepseek) | 原生插件提供采集、召回和空闲整理，在 Harness 插件管理器中启用。安装目标为 `dsh`。 | 对话末尾显示鲸尾和文字流光。 |
+| [Codex](https://cliping2077.github.io/somnia/#zh:codex) | `codex` 为 CLI 和桌面端接入本地 MCP。提示词钩子可选，使用前需在客户端信任。 | 实验性 CLI 状态栏需要兼容版本和单独配置。 |
+| [Claude Code](https://cliping2077.github.io/somnia/#zh:claude) | `claude` 接入本地 MCP。可选命令钩子用于采集提示词和补充上下文。 | 演示中提供终端原型。 |
+| [Claude Desktop](https://cliping2077.github.io/somnia/#zh:claude-desktop) | `claude` 检测到桌面端配置时注册本地 MCP。 | 仅提供记忆工具。 |
+| [Gemini CLI](https://cliping2077.github.io/somnia/#zh:gemini) | `gemini` 注册本地 MCP。 | 仅提供记忆工具。 |
+| [Google Antigravity](https://cliping2077.github.io/somnia/#zh:antigravity) | `gemini` 为检测到的 Antigravity 注册本地 MCP。 | 演示中提供终端原型。 |
+| [Cursor](https://cliping2077.github.io/somnia/#zh:cursor) | `cursor` 注册本地 MCP。 | 仅提供记忆工具。 |
+| [Windsurf](https://cliping2077.github.io/somnia/#zh:windsurf) | `windsurf` 注册本地 MCP。 | 仅提供记忆工具。 |
+| [Gemini、Claude、ChatGPT 和 DeepSeek 网页版](https://cliping2077.github.io/somnia/#zh:universal) | Chrome / Edge 解压扩展独立于本地记忆库运行。[扩展安装](packages/web-sleep/README.md#浏览器睡眠提示) | 仅显示网页空闲动效。 |
+
+</details>
 
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="DeepSeek Harness 和通用 Somnia 睡眠指示器动画" width="640" />
 
 *用合成数据制作的离线演示。上方是 DeepSeek Harness 版，下方是通用 Somnia 版。*
 
-[离线指示器示例](examples/sleep-indicator.html#zh) · [发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)
+### 安装到其他客户端
+
+[下载多客户端安装包](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)，解压到单独目录。Windows 可在解压目录中打开 PowerShell，macOS 和 Linux 可打开终端并切换到解压目录。需要 Node.js 22 或更新版本。原来用 v1.2 的用户请先[复制旧记忆库](#复制旧版-deepseek-harness-记忆库)，再安装其他客户端。
+
+1. 运行离线示例，查看 Somnia 如何保留长期偏好、把临时指令限定在当次任务，并附上原文出处。示例使用合成对话和预设模型响应。
+
+   ```sh
+   node examples/quickstart.mjs
+   ```
+
+2. 在本机运行 `doctor`，查看已安装的客户端及对应的安装目标。用 `--dry-run` 预览其中一个目标的配置文件路径，再决定是否安装。下面用 Codex 举例。
+
+   ```sh
+   node bin/somnia.mjs doctor
+   node bin/somnia.mjs install --host codex --dry-run
+   ```
+
+3. 安装到该客户端。重新打开客户端，确认 MCP 工具列表里出现 Somnia 的 `memory` 工具。
+
+   ```sh
+   node bin/somnia.mjs install --host codex
+   ```
+
+4. 打开本地梦境手账，查看记忆、出处和快照，也可以逐条选择是否共享记忆。
+
+   ```sh
+   node bin/somnia.mjs ui --lang zh-CN
+   ```
+
+如需在 Claude Code 或 Codex 中自动采集符合条件的用户输入，并在提交提示词时补充相关记忆，请在安装预览和正式安装命令中都加上 `--hooks`。Codex 还需要在客户端里审核并信任这些钩子。要移除 Codex 接入并保留本地记忆文件，可运行 `node bin/somnia.mjs uninstall --host codex`。
+
+在预览和安装命令中加入 `--workspace "<绝对路径>"` 可把 MCP 绑定到指定项目。钩子按客户端报告的工作区保存，因此全局 MCP 不会读取这些项目条目。梦境手账里的 **共享这条** 会让同一工作区的其他客户端读取这条摘要，**停止共享** 可以撤回。也可在本地命令行使用 `share <id>` 和 `unshare <id>`。
+
+未记录归属客户端的旧条目会保留在本机，可在手账中查看。用下方迁移流程可以将已核验的 v1.2 记忆库导入为 DeepSeek 私有记忆。
+
+#### 复制旧版 DeepSeek Harness 记忆库
+
+迁移前先关闭 DeepSeek Harness，再运行只读计划，查看源目录、目标目录和备份路径。
+
+```sh
+node bin/somnia.mjs migrate-dsh
+```
+
+如果计划显示 `ready`，加上 `--apply` 可将 `~/.dsh/memory` 复制到新的 `~/.somnia/memory`，并创建经过校验的备份。稳定版记忆库保留在原处，导入的记忆仅 DeepSeek Harness 可见。使用自定义路径时，请在预览和执行命令中都指定对应的 `--source` 或 `--destination`。
+
+可用 `node bin/somnia.mjs migrate-dsh --rollback` 将迁移副本移出当前路径。回退前会校验两个记忆库和备份。请在安装其他客户端或写入新记忆之前回退。如果任一目录已变化，请保留两份数据，再用经过校验的备份恢复。[v1.2.0 发布包](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)仍可打开原记忆库。
+
+随包附带的启动脚本会检测本机客户端。可从菜单选中一个目标，先预览配置改动，再确认安装。Windows 在 PowerShell 中运行 `.\install-windows.cmd`，macOS 运行 `bash install-macos.command`，Linux 运行 `bash install.sh`。如需先查看配置路径，请运行上面的 `--dry-run` 命令。一个安装目标可能涵盖多个已安装的客户端，例如 Gemini CLI 与 Antigravity，具体以预览列出的配置文件为准。
+
+本地 MCP 提供 `memory` 工具，用于保存、搜索和检查记忆。MCP 安装默认使用本地模式，不连接远程模型，也不会在后台自动调用模型。记忆默认仅原客户端可见，可在梦境手账中逐条开启或关闭共享。项目记忆仍要求工作区匹配。其他客户端只能取得已共享的记忆条目，原始对话证据保留在原客户端。
 
 ## DeepSeek API 试跑存档（LoCoMo）
 
@@ -49,19 +121,9 @@ Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片
 3. **做梦自测门控与新鲜度防毒（Dream Rehearsal & Freshness）**：落盘前执行本地 `Pre-Dream vs. Post-Dream` 合成探针自测（`rehearseConsolidation`，借鉴 Google Research `SLEEP` `arXiv:2606.03979` 与 Anthropic `Dreams`），自动把原文关键锚点补种进 `cues`，并拦截无变更依据却抹掉数字/日期/命令细节的劣化 `UPDATE`；动态条目超 24 小时自动标注 `[verified YYYY-MM-DD]`。
 4. **归档与跨工具规则同步** — 保留可恢复的轮换快照和可编辑的 `MEMORY.md` 镜像。在项目目录中主动运行 `node bin/somnia.mjs sync-rules --scope 项目名 --out AGENTS.md`，可把指定项目的规则同步到 `AGENTS.md` 或 `CLAUDE.md`。
 
-整理在后台运行。新任务可以中断整理，未处理的情节可留到下次尝试。
+DeepSeek Harness 适配器可以在后台整理记忆，并在新任务开始时中断整理。未处理的对话片段可留到下次尝试。
 
-## 30 秒上手
-
-在仓库或解压后的源码目录中，用 Node.js 22 或更新版本运行：
-
-```bash
-node examples/quickstart.mjs
-```
-
-示例会把「审稿时用深色模式」保留为前台偏好，把「这次发布演示用浅色模式」记为仅适用于该演示的后台笔记，并显示原文出处。示例使用合成对话和预设模型响应，无需 API 密钥或安装 DeepSeek Harness。
-
-## 快速开始（DSH）
+## DeepSeek Harness 适配器
 
 在 DSH 的「插件」页面安装 `packages/dsh-memory` 目录后，确认插件包及其 `memory` 插件已启用。若插件管理提示需要重启，请重启 DSH。数据保存在 `~/.dsh/memory/`：
 
@@ -105,7 +167,7 @@ node bin/somnia.mjs report
 node bin/somnia.mjs sync-rules --scope 项目名 --out AGENTS.md
 ```
 
-CLI 读的是同一个存储，所以不开 DSH 也能查梦报告、隐藏条目、回滚快照。
+将 CLI 指向适配器使用的存储目录，即可查梦报告、隐藏条目或回滚快照。
 `npm test` 离线运行核心测试、DSH 宿主模拟测试、推送防护测试和记忆流程集成测试。
 
 ## 开发和发版验证
@@ -114,8 +176,7 @@ CLI 读的是同一个存储，所以不开 DSH 也能查梦报告、隐藏条�
 
 使用 Node.js 22 或更高版本。在代码仓库内配置 `git config core.hooksPath .githooks`，
 可在提交时检查暂存区，在推送时检查整个待推送的提交范围。新增或变更的媒体及其他
-二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证两个
-软件包的实际归档。GitHub 验证流程需要手动触发，流程仅做验证。
+二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证全部五个发布包（`@somnia/core`、`dsh-plugin-sleep-memory`、`@somnia/mcp`、`claude-plugin-sleep-memory`、`gemini-plugin-sleep-memory`）的实际归档与入口加载。GitHub 验证流程需要手动触发，流程仅做验证。
 
 DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份核心文件副本
 （`core.js`、`consolidate.js`、`file-memory.js`）。以 `packages/core/src` 为准：
@@ -127,13 +188,11 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 ## 其他 Agent
 
-Somnia 拆成两层：**`@somnia/core`**（只依赖 Node，不依赖 DSH）和 **DSH 适配层**。核心只需要一个存储目录和一个 `generate()`；缓冲、显著性、重写提示词、下调、快照、注入、12 个工具动作都在核心里。
+**`@somnia/core`** 是独立于客户端的记忆引擎，需要一个存储目录和一个 `generate()` 函数。**`@somnia/mcp`** 为兼容的本地客户端提供记忆工具。DeepSeek Harness 适配器将记忆引擎接入 Harness 的生命周期和界面。
 
-移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现，约 200 行接线。
+移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现。
 
-## 状态
-
-已提供独立的 `@somnia/core` 包、DeepSeek Harness 适配层和对话尾部睡眠指示器。自动化测试和打包检查在 Windows 与 Ubuntu 上通过，GitHub 工作流还提供可手动运行的 macOS 测试任务。
+## 验证范围
 
 现有评估覆盖召回、出处校验和恢复等行为，长期对话中的实际收益仍需要更多验证。
 

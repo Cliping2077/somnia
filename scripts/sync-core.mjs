@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// The DSH plugin is installed as a plain local directory, so it cannot import
-// from packages/core at runtime. It ships its own copy of the core files.
-// packages/core/src is the source of truth; this script keeps the copies equal.
+// Host adapters ship standalone copies of the @somnia/core files so each package
+// or local plugin directory works with zero external runtime dependencies.
 //
-//   node scripts/sync-core.mjs          copy core files into the DSH plugin
+//   node scripts/sync-core.mjs          copy core files into all adapters
 //   node scripts/sync-core.mjs --check  fail if any copy differs (used by npm test)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 const repo = fileURLToPath(new URL('../', import.meta.url))
-const pairs = [
-  ['packages/core/src/somnia.js', 'packages/dsh-memory/core.js'],
-  ['packages/core/src/consolidate.js', 'packages/dsh-memory/consolidate.js'],
-  ['packages/core/src/file-memory.js', 'packages/dsh-memory/file-memory.js'],
-]
+const targets = ['dsh-memory', 'mcp', 'claude-memory', 'gemini-memory']
+const pairs = targets.flatMap((pkg) => [
+  ['packages/core/src/somnia.js', `packages/${pkg}/core.js`],
+  ['packages/core/src/consolidate.js', `packages/${pkg}/consolidate.js`],
+  ['packages/core/src/file-memory.js', `packages/${pkg}/file-memory.js`],
+])
 const check = process.argv.includes('--check')
 const drifted = []
 

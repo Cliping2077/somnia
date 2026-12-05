@@ -1,0 +1,3 @@
+/install-windows.cmd -text whitespace=cr-at-eol
+/install-macos.command text eol=lf
+/install.sh text eol=lf
