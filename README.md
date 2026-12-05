@@ -10,6 +10,8 @@ DeepSeek Harness adapter is an independently maintained community plugin.
 
 Unzip the download, keep the extracted `dsh-memory` folder, and select it in DeepSeek Harness → **Plugins** → install a local bundle. If you’re building an adapter, use the [source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip).
 
+[**Compare client demos**](https://cliping2077.github.io/somnia/) · Switch between DeepSeek Harness, Codex, Claude, Antigravity and more.
+
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="Animated DeepSeek Harness and universal Somnia sleep indicators" width="640" />
 
 *Offline demo with synthetic data. The Harness indicator is above the universal indicator.*

@@ -6,6 +6,8 @@ Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片
 
 解压后保留 `dsh-memory` 文件夹，在 DeepSeek Harness 的 **插件** 页面选择安装本地插件包，选中该文件夹即可。开发适配器可下载[源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip)。
 
+[**按客户端看演示**](https://cliping2077.github.io/somnia/#zh) · 切换查看 DeepSeek Harness、Codex、Claude、Antigravity 等客户端的效果。
+
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="DeepSeek Harness 和通用 Somnia 睡眠指示器动画" width="640" />
 
 *用合成数据制作的离线演示。上方是 DeepSeek Harness 版，下方是通用 Somnia 版。*
