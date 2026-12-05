@@ -6,11 +6,15 @@ with citations. A new task can interrupt the background work. Reports and
 snapshots let you inspect changes and recover an earlier memory state. Its
 DeepSeek Harness adapter is an independently maintained community plugin.
 
+[**Download for DeepSeek Harness (ZIP)**](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip) · [Install guide](docs/install-dsh.md) · [简体中文](README.zh.md)
+
+Unzip the download, keep the extracted `dsh-memory` folder, and select it in DeepSeek Harness → **Plugins** → install a local bundle. If you’re building an adapter, use the [source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip).
+
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="Animated DeepSeek Harness and universal Somnia sleep indicators" width="640" />
 
 *Offline demo with synthetic data. The Harness indicator is above the universal indicator.*
 
-[Download v1.2.0 source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip) · [Install in DeepSeek Harness](docs/install-dsh.md) · [Offline indicator example](examples/sleep-indicator.html) · [Latest release](https://github.com/Cliping2077/somnia/releases/latest) · [简体中文](README.zh.md)
+[Offline indicator example](examples/sleep-indicator.html) · [Release notes](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)
 
 ## LoCoMo pilot with the DeepSeek API
 
