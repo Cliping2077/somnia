@@ -132,3 +132,67 @@ test('local sharing publishes a memory summary without its original conversation
   assert.equal(shared.source, undefined)
   assert.equal((await reader.action({ action: 'source', id: entry.id })).quote, null)
 })
+
+
+test('Windows store locks retry a temporary permission error during acquisition and cleanup', {
+  skip: process.platform !== 'win32',
+}, async (t) => {
+  const dir = fixture(t)
+  const lock = path.join(dir, '.store-write.lock')
+  const guard = lock + '.recovery'
+  const open = fs.openSync
+  const unlink = fs.unlinkSync
+  const pathAttempts = new Map()
+  const unlinkAttempts = new Map()
+  const transient = Object.assign(new Error('Synthetic sharing violation'), { code: 'EPERM' })
+
+  t.mock.method(fs, 'openSync', (file, flags, ...args) => {
+    if (flags === 'wx' && (file === lock || file === guard)) {
+      pathAttempts.set(file, (pathAttempts.get(file) || 0) + 1)
+      if (pathAttempts.get(file) === 1) throw transient
+    }
+    return open(file, flags, ...args)
+  })
+  t.mock.method(fs, 'unlinkSync', (file, ...args) => {
+    if (file === lock || file === guard) {
+      unlinkAttempts.set(file, (unlinkAttempts.get(file) || 0) + 1)
+      if (unlinkAttempts.get(file) === 1) throw transient
+    }
+    return unlink(file, ...args)
+  })
+  const store = createSomnia({ dir, access: { host: 'codex' } })
+  const saved = await store.action({ action: 'save', text: 'Retain this synthetic note after contention.' })
+  assert.ok(saved.id)
+  assert.equal((await store.action({ action: 'list' })).length, 1)
+  assert.equal(fs.existsSync(lock), false)
+  assert.equal(fs.existsSync(guard), false)
+  for (const file of [lock, guard]) {
+    assert.equal(pathAttempts.get(file), 2)
+    assert.equal(unlinkAttempts.get(file), 2)
+  }
+})
+
+test('Windows store lock keeps the original error if permission is persistently denied', {
+  skip: process.platform !== 'win32',
+}, async (t) => {
+  const dir = fixture(t)
+  const lock = path.join(dir, '.store-write.lock')
+  const open = fs.openSync
+  const denial = Object.assign(new Error('Synthetic permanent permission failure'), { code: 'EPERM' })
+  let attempts = 0
+  t.mock.method(fs, 'openSync', (file, flags, ...args) => {
+    if (file === lock && flags === 'wx') {
+      attempts += 1
+      throw denial
+    }
+    return open(file, flags, ...args)
+  })
+  let clock = 0
+  t.mock.method(performance, 'now', () => { clock += 500; return clock })
+  const store = createSomnia({ dir, access: { host: 'codex' } })
+  await assert.rejects(store.action({ action: 'save', text: 'Do not write without a lock.' }), error => error === denial)
+  assert.ok(attempts > 1)
+  assert.ok(attempts < 20)
+  assert.equal(fs.existsSync(path.join(dir, 'memory.json')), false)
+  assert.equal(fs.existsSync(lock), false)
+})

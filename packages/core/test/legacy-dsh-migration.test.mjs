@@ -7,7 +7,9 @@ import { createSomnia } from '../src/somnia.js'
 import { migrateLegacyDsh } from '../../../lib/legacy-dsh-migration.js'
 
 function fixture(t) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-v12-migrate-'))
+  // macOS can report a temp path through /var, which aliases /private/var.
+  const tempRoot = fs.realpathSync(os.tmpdir())
+  const home = fs.mkdtempSync(path.join(tempRoot, 'somnia-v12-migrate-'))
   t.after(() => fs.rmSync(home, { recursive: true, force: true }))
   const source = path.join(home, '.dsh', 'memory')
   const destination = path.join(home, '.somnia', 'memory')

@@ -694,37 +694,66 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
   let runtimeVersion = null
   let writingStore = false
   const lockWaiter = new Int32Array(new SharedArrayBuffer(4))
+  const lockTimeoutMs = 3000
+
+  function windowsLockError(error) {
+    // A Windows lock file being deleted can look like a permission or sharing
+    // failure. Never treat these as evidence that a writer can be evicted.
+    return process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)
+  }
+
+  function unlinkStoreLock(file) {
+    const deadline = performance.now() + lockTimeoutMs
+    for (;;) {
+      try {
+        fs.unlinkSync(file)
+        return
+      } catch (error) {
+        if (!windowsLockError(error) || performance.now() >= deadline) throw error
+        Atomics.wait(lockWaiter, 0, 0, 10)
+      }
+    }
+  }
 
   function withLockReleaseGuard(run, wait) {
     // Recovery coordinates with releases so a waiter cannot delete a successor's lock.
     const guard = paths.lock + '.recovery'
-    const deadline = Date.now() + 3000
+    const deadline = performance.now() + lockTimeoutMs
     let recovery
     while (recovery === undefined) {
       try {
         recovery = fs.openSync(guard, 'wx', 0o600)
       } catch (error) {
-        if (error?.code !== 'EEXIST') throw error
+        const occupied = error?.code === 'EEXIST'
+        if (!occupied && !windowsLockError(error)) throw error
         if (!wait) return
-        if (Date.now() >= deadline) throw new Error('Somnia storage lock recovery is busy')
+        if (performance.now() >= deadline) {
+          throw occupied ? new Error('Somnia storage lock recovery is busy') : error
+        }
         Atomics.wait(lockWaiter, 0, 0, 10)
       }
     }
     try { return run() } finally {
-      try { fs.closeSync(recovery) } finally { fs.unlinkSync(guard) }
+      try { fs.closeSync(recovery) } finally { unlinkStoreLock(guard) }
     }
   }
 
   function removeExitedWriter() {
     withLockReleaseGuard(() => {
-      const stat = fs.lstatSync(paths.lock, { throwIfNoEntry: false })
-      if (!stat?.isFile() || stat.size === 0 || stat.size > 16) return
-      const content = fs.readFileSync(paths.lock, 'utf8')
+      let content
+      try {
+        const stat = fs.lstatSync(paths.lock, { throwIfNoEntry: false })
+        if (!stat?.isFile() || stat.size === 0 || stat.size > 16) return
+        content = fs.readFileSync(paths.lock, 'utf8')
+      } catch (error) {
+        if (error?.code === 'ENOENT' || windowsLockError(error)) return
+        throw error
+      }
       if (!/^[1-9][0-9]{0,9}$/.test(content)) return
       try {
         process.kill(Number(content), 0)
       } catch (error) {
-        if (error?.code === 'ESRCH') fs.unlinkSync(paths.lock)
+        if (error?.code === 'ESRCH') unlinkStoreLock(paths.lock)
       }
     }, false)
   }
@@ -734,17 +763,18 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
   function withStoreWrite(run) {
     if (writingStore) return run()
     fs.mkdirSync(paths.dir, { recursive: true, mode: 0o700 })
-    const deadline = Date.now() + 3000
+    const deadline = performance.now() + lockTimeoutMs
     let lock
     let nextRecovery = 0
     while (lock === undefined) {
       try {
         lock = fs.openSync(paths.lock, 'wx', 0o600)
       } catch (error) {
-        if (error?.code !== 'EEXIST') throw error
-        const current = Date.now()
-        if (current >= deadline) throw new Error('Somnia storage is busy')
-        if (current >= nextRecovery) {
+        const occupied = error?.code === 'EEXIST'
+        if (!occupied && !windowsLockError(error)) throw error
+        const current = performance.now()
+        if (current >= deadline) throw occupied ? new Error('Somnia storage is busy') : error
+        if (occupied && current >= nextRecovery) {
           removeExitedWriter()
           nextRecovery = current + 250
         }
@@ -762,7 +792,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     } finally {
       writingStore = false
       try { fs.closeSync(lock) } finally {
-        withLockReleaseGuard(() => fs.unlinkSync(paths.lock), true)
+        withLockReleaseGuard(() => unlinkStoreLock(paths.lock), true)
       }
     }
   }
