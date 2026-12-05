@@ -287,3 +287,14 @@ test('long user messages over 600 chars are chunked rather than dropped, and sys
   await registeredTool.execute({ action: 'hide', id: saved.result.id })
   assert.match(promptFn(), /curl\.exe -L/, 'systemPrompt must fuse live session query so relevant background scoped notes surface')
 })
+
+test('memory tools return lossless JSON without undefined optional fields', async (t) => {
+  const { tool } = fixture(t)
+  const note = 'Use violet charts for the paper-lantern benchmark.'
+  const saved = await tool.execute({ action: 'save', text: note, kind: 'preference', pinned: true })
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(saved)))
+  assert.equal(saved.result.text, note)
+  const found = await tool.execute({ action: 'search', query: 'paper-lantern charts' })
+  assert.deepEqual(found, JSON.parse(JSON.stringify(found)))
+  assert.ok(found.result.some((entry) => entry.text === note))
+})

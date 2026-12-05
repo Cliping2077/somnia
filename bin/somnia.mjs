@@ -4,10 +4,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { createSomnia, resolveSomniaDir } from '../packages/core/src/somnia.js'
 import { detectHosts, installHosts, uninstallHosts } from '../lib/installer.js'
 import { startUiServer } from '../lib/ui-server.js'
 import { createMcpServer, serveStdio } from '../packages/mcp/index.js'
+import { setupClient } from '../lib/setup.js'
+import { migrateLegacyDsh } from '../lib/legacy-dsh-migration.js'
 
 const argv = process.argv.slice(2)
 const command = argv[0] || 'state'
@@ -25,9 +28,11 @@ const VERSION = '1.3.0'
 const HELP_TEXT = `Somnia v${VERSION} — Sleep-stage memory & host-native sleep indicators for AI agents
 
 Usage:
+  somnia setup [--lang en|zh-CN]
   somnia install --host <host> [--dry-run] [--hooks] [--workspace <absolute path>]
   somnia uninstall --host <host> | --all
   somnia doctor
+  somnia migrate-dsh [--apply|--rollback] [--source <path>] [--destination <path>]
   somnia ui [--port 0] [--no-open] [--lang en|zh-CN]
   somnia mcp [--host <name>] [--dir <path>] [--workspace <path>]
   somnia state | report | snapshots | restore <name>
@@ -52,6 +57,27 @@ try {
   const dir = resolveSomniaDir(option('--dir'))
   const somnia = createSomnia({ dir })
   switch (command) {
+    case 'migrate-dsh': {
+      if (hasFlag('--apply') && hasFlag('--rollback')) {
+        throw new Error('Choose either --apply or --rollback. / 请选择迁移或回退。')
+      }
+      const mode = hasFlag('--apply') ? 'apply' : hasFlag('--rollback') ? 'rollback' : 'plan'
+      const result = migrateLegacyDsh({ source: option('--source'), destination: option('--destination'), mode })
+      console.log(JSON.stringify(result, null, 2))
+      break
+    }
+    case 'setup': {
+      if (!process.stdin.isTTY) throw new Error('Run setup in a terminal or use install --host. / 请在终端运行安装菜单，或用 install --host 指定客户端。')
+      const prompt = createInterface({ input: process.stdin, output: process.stdout })
+      try {
+        const res = await setupClient({ ask: (label) => prompt.question(label), locale: option('--lang'), somniaDir: dir })
+        for (const item of res?.installed || []) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
+        if (res?.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      } finally {
+        prompt.close()
+      }
+      break
+    }
     case 'mcp': {
       const host = option('--host', process.env.SOMNIA_HOST || 'mcp')
       const provider = option('--provider')

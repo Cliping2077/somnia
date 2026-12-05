@@ -328,10 +328,10 @@ export function apply(ctx, config) {
     async execute(args) {
       if (!MEMORY_ACTIONS.includes(args?.action)) throw new Error('Unknown memory action')
       const result = await somnia.action(args)
-      if (args.action === 'dream') {
-        return { ok: true, action: args.action, result: { lastDreamAt: somnia.state().lastDreamAt, ...result } }
-      }
-      return { ok: true, action: args.action, result }
+      const payload = args.action === 'dream' ? { lastDreamAt: somnia.state().lastDreamAt, ...result } : result
+      // Harness validates canonical tool output before rendering it. Optional core
+      // fields can be undefined in memory and are omitted in the JSON representation.
+      return { ok: true, action: args.action, result: JSON.parse(JSON.stringify(payload ?? null)) }
     },
   })
 }
