@@ -8,41 +8,128 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: somnia-upload-v1.3.0
+  cancel-in-progress: false
 
 jobs:
-  verify:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+  upload:
+    if: >-
+      github.repository == 'Cliping2077/somnia' &&
+      github.ref == 'refs/heads/release/v1.3.0-assets' &&
+      github.actor == 'Cliping2077' &&
+      github.triggering_actor == 'Cliping2077' &&
+      inputs.base_commit == 'a9ddc92c421f57a8b5350b3f7064d3f1108b75f2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
+          ref: fbbe6fe2f1c1c056d68934617979d148a9e2e6b8
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '22'
-          package-manager-cache: false
-      - name: Check release changes for sensitive material
-        if: runner.os == 'Linux'
+      - name: Verify exact release tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = fbbe6fe2f1c1c056d68934617979d148a9e2e6b8
+          test "$(git rev-parse 'HEAD^{tree}')" = 495c7b622d086bac495c43e03402283794079de1
+      - name: Attach verified archives to the existing draft
         shell: bash
         env:
-          SOMNIA_RELEASE_BASE: ${{ inputs.base_commit }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "$SOMNIA_RELEASE_BASE" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            echo "Supply a full commit SHA for the verified ancestor."
-            exit 1
-          fi
-          if [[ "$SOMNIA_RELEASE_BASE" == "$GITHUB_SHA" ]] ||
-             ! git merge-base --is-ancestor "$SOMNIA_RELEASE_BASE" "$GITHUB_SHA"; then
-            echo "The base must be an ancestor preceding the release commit."
-            exit 1
-          fi
-          node scripts/publish-safety.mjs "$SOMNIA_RELEASE_BASE" "$GITHUB_SHA"
-      - run: npm test
-      - run: node scripts/verify-release.mjs
+          python3 - <<'PY'
+          import hashlib
+          import io
+          import json
+          import os
+          from pathlib import PurePosixPath
+          import subprocess
+          import zipfile
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          entries = {}
+          for record in git("ls-tree", "-rz", "HEAD").split(b"\0"):
+              if not record:
+                  continue
+              meta, name_bytes = record.split(b"\t", 1)
+              mode, kind, oid = meta.decode().split()
+              name = name_bytes.decode()
+              path = PurePosixPath(name)
+              assert kind == "blob" and mode in ("100644", "100755")
+              assert not path.is_absolute() and ".." not in path.parts and "\\" not in name and ":" not in name
+              data = git("cat-file", "blob", oid)
+              assert hashlib.sha1(f"blob {len(data)}".encode() + b"\0" + data).hexdigest() == oid
+              entries[name] = (int(mode, 8), data)
+
+          bundle = "packages/dsh-memory/"
+          manifest = json.loads(entries[bundle + "package.json"][1])
+          assert manifest["version"] == "1.3.0"
+          dsh = {name: entries[bundle + name] for name in ["package.json", *manifest["files"]]}
+
+          def archive(folder, files):
+              buffer = io.BytesIO()
+              with zipfile.ZipFile(buffer, "w") as output:
+                  output.comment = b"7f0e9ce8273c1810180a32cda47ba7d0b46ff25f"
+                  for name, (mode, data) in files.items():
+                      entry = zipfile.ZipInfo(f"{folder}/{name}", (2026, 12, 5, 17, 5, 3))
+                      entry.create_system = 3
+                      entry.external_attr = mode << 16
+                      entry.compress_type = zipfile.ZIP_DEFLATED
+                      output.writestr(entry, data)
+              return buffer.getvalue()
+
+          archives = {
+              "somnia-dsh-v1.3.0.zip": archive("dsh-memory", dsh),
+              "somnia-multi-client-v1.3.0.zip": archive("somnia-v1.3.0", entries),
+          }
+          expected = {
+              "somnia-dsh-v1.3.0.zip": "0a0806f6fc3cc4652fa6d54f5155b33435374883472bb6f400bf681792f1b961",
+              "somnia-multi-client-v1.3.0.zip": "8b04631e96a73e5cc55f9d7bb5f258acfe1a9f06f25e46aa0d4e88224411aff9",
+          }
+          for name, data in archives.items():
+              calculated = hashlib.sha256(data).hexdigest()
+              print(f"{name} {len(data)} bytes SHA256 {calculated}", flush=True)
+              assert calculated == expected[name], "Archive does not match the verified release package"
+
+          if os.environ.get("GITHUB_ACTIONS") == "true":
+              api = "repos/Cliping2077/somnia"
+              release_id = 470498183
+              head = "fbbe6fe2f1c1c056d68934617979d148a9e2e6b8"
+
+              def github(*args, data=None):
+                  return json.loads(subprocess.check_output(["gh", "api", *args], input=data))
+
+              run = github(f"{api}/actions/runs/47546193104")
+              assert run["head_sha"] == head and run["conclusion"] == "success"
+              release = github(f"{api}/releases/{release_id}")
+              assert release["draft"] and release["tag_name"] == "v1.3.0"
+              assert release["target_commitish"] == "fix/v1.3-release-readiness"
+              branch = github(f"{api}/git/ref/heads/fix/v1.3-release-readiness")
+              assert branch["object"]["sha"] == head
+              existing = {asset["name"]: asset for asset in release["assets"]}
+              assert existing.keys() <= expected.keys()
+
+              def check(asset, name):
+                  assert asset["state"] == "uploaded" and asset["name"] == name
+                  assert asset["digest"] == "sha256:" + expected[name] and asset["size"] == len(archives[name])
+
+              for name in existing:
+                  check(existing[name], name)
+              for name, data in archives.items():
+                  if name not in existing:
+                      asset = github(
+                          "--method", "POST",
+                          f"https://uploads.github.com/{api}/releases/{release_id}/assets?name={name}",
+                          "--header", "Content-Type: application/zip", "--input", "-", data=data,
+                      )
+                      check(asset, name)
+                      print(f"{name} verified on GitHub", flush=True)
+          PY
