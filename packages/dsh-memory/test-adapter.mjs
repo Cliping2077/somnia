@@ -4,7 +4,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { apply, buildRecallMessage, RECALL_MARKER } from './index.js'
-import { createSomnia } from './core.js'
+import { createSomnia, toWellFormedString } from './core.js'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-adapter-'))
 const tool = { current: null }
@@ -116,9 +116,7 @@ test('an explicit zero idle setting keeps automatic dreaming disabled', async (t
   handlers.get('agent/status')({ agent, status: 'idle' })
   assert.equal(timers.size, 0)
   assert.equal((await tool.execute({ action: 'state' })).result.idleMinutes, 0)
-  await tool.execute({ action: 'config', idleMinutes: 1 })
-  assert.equal(timers.size, 1)
-  await tool.execute({ action: 'config', idleMinutes: 0 })
+  await assert.rejects(tool.execute({ action: 'config', idleMinutes: 1 }), /Unknown memory action/)
   assert.equal(timers.size, 0)
 })
 
@@ -171,7 +169,10 @@ test('foreground activity aborts the DeepSeek model stream', async (t) => {
     },
   }
   const { handlers, tool } = fixture(t, {}, services)
-  const dream = tool.execute({ action: 'wash' })
+  handlers.get('session/event')({ id: 'session' }, { type: 'user/message', data: {
+    source: { kind: 'user' }, content: 'Remember the synthetic checklist needed before a release is complete.',
+  } })
+  const dream = tool.execute({ action: 'dream' })
   try {
     assert.ok(request?.signal)
     handlers.get('agent/inbox/inserted')({ message: { source: { kind: 'user' } } })
@@ -217,7 +218,7 @@ test('capture preserves Unicode code points and complete redaction markers at ch
     event({ id }, { type: 'user/message', data: { source: { kind: 'user' }, content: message } })
   }
   const episodes = fs.readFileSync(path.join(dir, 'episodes.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-  assert.ok(episodes.every(({ text }) => text.length <= 600 && text.isWellFormed()))
+  assert.ok(episodes.every(({ text }) => text.length <= 600 && (typeof text.isWellFormed === 'function' ? text.isWellFormed() : toWellFormedString(text) === text)))
   assert.ok(episodes.some(({ session, text }) => session === 'marker' && text.includes('[secret]')))
   const unicode = episodes.filter(({ session }) => session === 'unicode').map(({ text }) => text).join('')
   assert.equal(unicode.length, 3299)
@@ -285,4 +286,15 @@ test('long user messages over 600 chars are chunked rather than dropped, and sys
   await registeredTool.execute({ action: 'edit', id: saved.result.id, scope: { object: 'PowerShell', situation: 'CLI' } })
   await registeredTool.execute({ action: 'hide', id: saved.result.id })
   assert.match(promptFn(), /curl\.exe -L/, 'systemPrompt must fuse live session query so relevant background scoped notes surface')
+})
+
+test('memory tools return lossless JSON without undefined optional fields', async (t) => {
+  const { tool } = fixture(t)
+  const note = 'Use violet charts for the paper-lantern benchmark.'
+  const saved = await tool.execute({ action: 'save', text: note, kind: 'preference', pinned: true })
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(saved)))
+  assert.equal(saved.result.text, note)
+  const found = await tool.execute({ action: 'search', query: 'paper-lantern charts' })
+  assert.deepEqual(found, JSON.parse(JSON.stringify(found)))
+  assert.ok(found.result.some((entry) => entry.text === note))
 })

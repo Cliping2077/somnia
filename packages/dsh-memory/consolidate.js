@@ -14,6 +14,24 @@ export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'pro
 /** Wording that turns a one-off decision into a stated general rule. */
 const GENERAL_CUE = /(以后|今后|一律|每次都|都要|都用|都按|默认(都)?|always|from now on|by default|as a rule|general rule)/i
 
+/** Personal/emotional venting or private life topics that default to host-only visibility. */
+export const PERSONAL_NICHE = /(烦心|难过|崩溃|焦虑|抑郁|失眠|吵架|分手|失恋|暗恋|哭了|委屈|心累|郁闷|吐槽一下|跟.*吐槽|心里难受|压力好大|烦死|气死|家庭矛盾|感情问题|个人隐私|私密|别跟别的.*说|venting|heartbroken|depressed|anxious|panic attack|broke up|relationship issue|personal vent|feeling overwhelmed)/i
+
+export function normalizeHostId(raw) {
+  const clean = text(raw).toLowerCase().replace(/[^a-z0-9_-]/g, '')
+  return clean.length >= 2 ? clean.slice(0, 24) : undefined
+}
+
+export function normalizeVisibility(raw, fallback = 'shared') {
+  if (raw === 'host-only' || raw === 'private') return 'host-only'
+  if (raw === 'shared' || raw === 'public') return 'shared'
+  return fallback
+}
+
+export function isPersonalNiche(value) {
+  return PERSONAL_NICHE.test(text(value))
+}
+
 /** Wording in a cited quote that justifies replacing or dropping prior factual anchors. */
 const CHANGE_OR_RETRACT_CUE = /(?:changed?|moved?|switched?|replaced?|updated?|upgraded?|revised?|corrected?|fixed|no longer|instead|stopped|quit|left|ended|cancelled|canceled|retired|改成|改为|换成|换为|搬到|迁到|升级|修改|修正|更正|不再|取消|撤销|停止|放弃|重做|不对|错了)/i
 
@@ -123,9 +141,13 @@ export function migrateEntries(entries) {
     const source = entry.source && typeof entry.source === 'object'
       ? entry.source
       : (typeof entry.source === 'string' ? { at: entry.source, ts: Number(entry.source) || undefined } : undefined)
+    const originHost = normalizeHostId(entry.originHost || entry.host)
+    const visibility = entry.visibility === 'host-only' ? 'host-only' : (entry.visibility === 'shared' ? 'shared' : undefined)
     return {
       ...entry,
       pinned: Boolean(entry.pinned),
+      ...(originHost ? { originHost } : {}),
+      ...(visibility ? { visibility } : {}),
       scope,
       cues: normalizeCues(entry.cues || entry.tags),
       source,
@@ -185,6 +207,8 @@ function evidenceOf(raw, episodes, now) {
   }, first) : first
   return {
     replayed: witness.replayed === true,
+    originHost: normalizeHostId(witness.host || kept.find((ep) => ep.host)?.host),
+    hostOnlyEvidence: kept.some((ep) => ep.visibility === 'host-only' || isPersonalNiche(ep.text)),
     source: {
       episodes: kept.map((episode) => String(episode.id)),
       quote: (quote || text(witness.text)).slice(0, MAX_TEXT),
@@ -269,6 +293,12 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         results.push({ op: 'ADD', accepted: false, reason: 'duplicate', id: duplicate.id })
         continue
       }
+      const originHost = normalizeHostId(raw.originHost || raw.host || evidence.originHost)
+      const inferredHostOnly = raw.visibility === 'host-only' || (
+        raw.visibility !== 'shared' && Boolean(originHost) && (
+          evidence.hostOnlyEvidence || isPersonalNiche(storedText) || isPersonalNiche(source.quote)
+        )
+      )
       const entry = {
         id: cryptoId(),
         section,
@@ -276,6 +306,8 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         confidence: clampNumber(raw.confidence ?? 0.6),
         status,
         pinned: false,
+        ...(originHost ? { originHost } : {}),
+        ...(inferredHostOnly ? { visibility: 'host-only' } : {}),
         subject: subject || undefined,
         cues: normalizeCues(raw.cues || raw.tags),
         scope,
@@ -518,6 +550,7 @@ export const OPS_SYSTEM = [
   '- Preserve concrete anchors (anti-overfit): Keep exact proper nouns, numbers, dates, locations, models, and CLI flags in `text`; never compress specific facts into vague generalizations.',
   '- Anticipatory cue indexing (`cues`): Suggest aliases, broader categories, and normalized identifiers grounded in the cited excerpts. Keep associations factual and within the same entity and scope. Do not guess links to unrelated people, places, or events.',
   '- Feedback & Procedural distillation: Record user corrections/pushback ("stop doing X", "wrong style") under `feedback` so mistakes are never repeated; record verified error->fix workflows or non-obvious CLI flags under `procedures`. Do NOT store trivial code facts easily read from git/grep.',
+  '- Ecological niche privacy (`visibility`): Add `"visibility":"host-only"` when an entry records personal venting, emotional distress, relationship/family issues, or private non-work matters so coding/work agents in other apps do not surface them; omit or set `"shared"` for engineering, workflow, project, and general rules.',
   '- Every add needs scope.object and scope.situation. No scope, no add.',
   '- A preference (section "preferences") is allowed only when the user states a general rule in their own words ("以后都…", "always", "by default"). A decision made for one video, screen, document, or artifact goes to "notes" with that artifact as scope.object.',
   '- quote must be copied verbatim from a cited episode, never paraphrased. episodes must list the supporting episode ids.',
@@ -547,6 +580,7 @@ export function opsPrompt(memoryData, episodes, now = Date.now()) {
       id: String(episode.id || ''),
       t: new Date(Number(episode.t) || now).toISOString(),
       ...(episode.replayed === true ? { replayed: true } : {}),
+      ...(episode.host ? { host: String(episode.host) } : {}),
       text: String(episode.text).slice(0, 600),
     })),
   })

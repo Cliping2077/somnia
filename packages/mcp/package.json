@@ -1,0 +1,26 @@
+{
+  "name": "@somnia/mcp",
+  "version": "1.3.0",
+  "description": "Zero-dependency MCP server, lifecycle hook runner, and Codex CLI native sleeping-dot statusline for Somnia",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "somnia-mcp": "./bin.js",
+    "somnia-hook": "./hook-runner.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./llm": "./llm.js",
+    "./hook-runner": "./hook-runner.js"
+  },
+  "files": [
+    "index.js",
+    "bin.js",
+    "llm.js",
+    "hook-runner.js",
+    "core.js",
+    "consolidate.js",
+    "file-memory.js",
+    "README.md"
+  ]
+}

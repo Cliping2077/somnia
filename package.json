@@ -1,7 +1,8 @@
 {
   "name": "somnia",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
+  "engines": { "node": ">=22" },
   "type": "module",
   "description": "Sleep-stage memory for AI agents",
   "license": "MIT",
@@ -9,9 +10,11 @@
     "somnia": "./bin/somnia.mjs"
   },
   "scripts": {
-    "test": "node scripts/sync-core.mjs --check && node packages/core/test/smoke.mjs && node packages/core/test/units.mjs && node --test packages/core/test/stability.mjs packages/core/test/continuation.mjs packages/dsh-memory/test-adapter.mjs packages/dsh-memory/test-client.mjs packages/dsh-memory/test-install.mjs scripts/publish-safety.test.mjs eval/deepseek-pilot.test.mjs eval/locomo-evidence.test.mjs && npm run test:integration",
+    "test": "node scripts/sync-core.mjs --check && node packages/core/test/smoke.mjs && node packages/core/test/units.mjs && node --test packages/core/test/stability.mjs packages/core/test/continuation.mjs packages/core/test/niche-and-hosts.test.mjs packages/core/test/bound-access.test.mjs packages/core/test/legacy-dsh-migration.test.mjs packages/dsh-memory/test-adapter.mjs packages/dsh-memory/test-client.mjs packages/dsh-memory/test-install.mjs packages/mcp/test-mcp.mjs packages/claude-memory/test-claude.mjs lib/installer-and-ui.test.mjs lib/installer-regression.test.mjs lib/setup.test.mjs scripts/publish-safety.test.mjs eval/deepseek-pilot.test.mjs eval/locomo-evidence.test.mjs && npm run test:integration",
     "test:integration": "node eval/integration-eval.mjs && node eval/file-sync-eval.mjs && node eval/abilities-eval.mjs && node eval/memory-eval.mjs && node eval/adoption-eval.mjs && node eval/sleep-compute-eval.mjs && node examples/quickstart.mjs",
     "review": "node bin/somnia.mjs",
-    "sync-core": "node scripts/sync-core.mjs"
+    "sync-core": "node scripts/sync-core.mjs",
+    "install-hosts": "node bin/somnia.mjs install",
+    "ui": "node bin/somnia.mjs ui"
   }
 }

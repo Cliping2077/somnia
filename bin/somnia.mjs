@@ -1,54 +1,185 @@
 #!/usr/bin/env node
 /**
- * Somnia review CLI. Reads the same store as the DSH adapter.
- *
- *   somnia state
- *   somnia list [--status foreground|background]
- *   somnia search "间距"
- *   somnia snapshots
- *   somnia restore <name>
- *   somnia report
- *   somnia config --minutes 10
- *   somnia sync-rules --scope project [--out AGENTS.md]
+ * Somnia CLI for setup, the Dream Journal, and local memory administration.
  */
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { createSomnia } from '../packages/core/src/somnia.js'
+import { createInterface } from 'node:readline/promises'
+import { createSomnia, resolveSomniaDir } from '../packages/core/src/somnia.js'
+import { detectHosts, installHosts, uninstallHosts } from '../lib/installer.js'
+import { startUiServer } from '../lib/ui-server.js'
+import { createMcpServer, serveStdio } from '../packages/mcp/index.js'
+import { setupClient } from '../lib/setup.js'
+import { migrateLegacyDsh } from '../lib/legacy-dsh-migration.js'
 
 const argv = process.argv.slice(2)
 const command = argv[0] || 'state'
 const option = (name, fallback = undefined) => {
   const index = argv.indexOf(name)
-  return index >= 0 ? argv[index + 1] : fallback
+  if (index < 0) return fallback
+  const value = argv[index + 1]
+  if (!value || value.startsWith('--')) throw new Error(`Missing value for ${name}`)
+  return value
+}
+const hasFlag = (name) => argv.includes(name)
+const targetHost = () => option('--host', argv[1]?.startsWith('-') ? undefined : argv[1])
+
+const VERSION = '1.3.0'
+const HELP_TEXT = `Somnia v${VERSION} — Sleep-stage memory & host-native sleep indicators for AI agents
+
+Usage:
+  somnia setup [--lang en|zh-CN]
+  somnia install --host <host> [--dry-run] [--hooks] [--workspace <absolute path>]
+  somnia uninstall --host <host> | --all
+  somnia doctor
+  somnia migrate-dsh [--apply|--rollback] [--source <path>] [--destination <path>]
+  somnia ui [--port 0] [--no-open] [--lang en|zh-CN]
+  somnia mcp [--host <name>] [--dir <path>] [--workspace <path>]
+  somnia state | report | snapshots | restore <name>
+  somnia list [--status foreground|background] [--host <host>]
+  somnia search "<query>" [--host <host>]
+  somnia share <id> | unshare <id>
+  somnia config [--minutes 10] [--host <host> --sharing smart|isolated|open] [--enable|--disable]
+  somnia sync-rules --scope <project> [--out AGENTS.md|CLAUDE.md]
+`
+
+if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') {
+  console.log(HELP_TEXT.trimEnd())
+  process.exit(0)
+}
+if (argv.includes('--version') || argv.includes('-v') || argv[0] === 'version') {
+  console.log(VERSION)
+  process.exit(0)
 }
 
-const dir = option('--dir', path.join(os.homedir(), '.dsh', 'memory'))
-const somnia = createSomnia({ dir })
-
 try {
+  if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Somnia requires Node.js 22 or newer / Somnia 需要 Node.js 22 或更新版本。')
+  const dir = resolveSomniaDir(option('--dir'))
+  const somnia = createSomnia({ dir })
   switch (command) {
+    case 'migrate-dsh': {
+      if (hasFlag('--apply') && hasFlag('--rollback')) {
+        throw new Error('Choose either --apply or --rollback. / 请选择迁移或回退。')
+      }
+      const mode = hasFlag('--apply') ? 'apply' : hasFlag('--rollback') ? 'rollback' : 'plan'
+      const result = migrateLegacyDsh({ source: option('--source'), destination: option('--destination'), mode })
+      console.log(JSON.stringify(result, null, 2))
+      break
+    }
+    case 'setup': {
+      if (!process.stdin.isTTY) throw new Error('Run setup in a terminal or use install --host. / 请在终端运行安装菜单，或用 install --host 指定客户端。')
+      const prompt = createInterface({ input: process.stdin, output: process.stdout })
+      try {
+        const res = await setupClient({ ask: (label) => prompt.question(label), locale: option('--lang'), somniaDir: dir })
+        for (const item of res?.installed || []) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
+        if (res?.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      } finally {
+        prompt.close()
+      }
+      break
+    }
+    case 'mcp': {
+      const host = option('--host', process.env.SOMNIA_HOST || 'mcp')
+      const provider = option('--provider')
+      if (provider && provider !== 'env') throw new Error('Use --provider env to explicitly enable a configured model provider.')
+      const server = createMcpServer({
+        dir, host,
+        scope: option('--workspace'),
+        allowProvider: provider === 'env',
+        allowSampling: hasFlag('--sampling'),
+      })
+      serveStdio(server)
+      break
+    }
+    case 'install':
+    case 'init': {
+      const host = targetHost()
+      if (!host) throw new Error('Choose one client with --host. Run somnia doctor to list clients. / 请用 --host 指定一个客户端。')
+      const dryRun = hasFlag('--dry-run')
+      const res = installHosts({
+        targets: [host], hooks: hasFlag('--hooks') ? true : undefined, dryRun,
+        workspace: option('--workspace'), somniaDir: dir,
+      })
+      if (dryRun) {
+        console.log(JSON.stringify(res.plan, null, 2))
+        break
+      }
+      if (!res.installed.length) throw new Error('No client was installed / 未安装任何客户端。')
+      for (const item of res.installed) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
+      if (res.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      break
+    }
+    case 'uninstall': {
+      const all = hasFlag('--all')
+      const host = targetHost()
+      const targets = host ? [host] : []
+      if (!all && targets.length === 0) {
+        throw new Error('usage: somnia uninstall <dsh|claude|codex|gemini|cursor|windsurf> | --all')
+      }
+      const res = uninstallHosts({ targets, all, somniaDir: dir })
+      for (const item of res.removed) {
+        console.log(`✓ [${item.host}] cleanly unhooked (${item.removed})`)
+      }
+      for (const file of res.preserved || []) console.log('Preserved / 已保留 → ' + JSON.stringify(file))
+      if (res.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      console.log('Memory store preserved on disk at: ' + res.somniaDir)
+      break
+    }
+    case 'doctor': {
+      const hosts = detectHosts({ somniaDir: dir })
+      const st = await somnia.action({ action: 'state' })
+      console.log(`Somnia v${VERSION} · Node ${process.version}`)
+      console.log(`Store: ${dir} (${st.entries} entries, ${st.episodes} episodes, idle=${st.idleMinutes}m)\n`)
+      for (const h of hosts) {
+        const hostCfg = somnia.hostConfig(h.id)
+        const mark = h.managed ? '● managed   ' : h.installed ? '◐ configured' : h.detected ? '◐ detected  ' : '○ absent    '
+        console.log(`${mark}  ${h.id.padEnd(9)} ${h.name.padEnd(28)} sharing=${hostCfg.sharing} (${h.reason})`)
+      }
+      break
+    }
+    case 'ui': {
+      const port = Number(option('--port', '0')) || 0
+      const openBrowser = !hasFlag('--no-open')
+      const { url } = await startUiServer({ dir, port, openBrowser, locale: option('--lang') })
+      console.log(`Somnia Dream Journal running locally at ${url}\nPress Ctrl+C to close.`)
+      break
+    }
     case 'state':
       console.log(JSON.stringify(await somnia.action({ action: 'state' }), null, 2))
       break
     case 'list': {
-      const entries = await somnia.action({ action: 'list', status: option('--status') })
+      const entries = await somnia.action({
+        action: 'list',
+        status: option('--status'),
+        host: option('--host'),
+      })
       for (const entry of entries) {
-        console.log(`${entry.status === 'foreground' ? '●' : '○'} [${entry.section}] ${entry.text}  (${entry.id.slice(0, 8)})`)
+        const hostTag = entry.originHost ? `@${entry.originHost}` : ''
+        const visTag = entry.visibility === 'host-only' ? '🔒' : ''
+        console.log(`${entry.status === 'foreground' ? '●' : '○'} [${entry.section}${hostTag}]${visTag} ${entry.text}  (${entry.id.slice(0, 8)})`)
       }
       console.log(`\n${entries.length} entries`)
       break
     }
     case 'search': {
       const query = option('--query') || argv.slice(1).find((value) => !value.startsWith('--'))
-      if (!query) throw new Error('usage: somnia search "query"')
-      const entries = await somnia.action({ action: 'search', query })
-      for (const entry of entries) console.log(`[${entry.section}] ${entry.text}`)
+      if (!query) throw new Error('usage: somnia search "query" [--host <host>]')
+      const entries = await somnia.action({ action: 'search', query, host: option('--host') })
+      for (const entry of entries) console.log(`[${entry.section}${entry.originHost ? '@' + entry.originHost : ''}] ${entry.text}`)
       break
     }
     case 'snapshots':
       console.log((await somnia.action({ action: 'snapshots' })).join('\n'))
       break
+    case 'share':
+    case 'unshare': {
+      const id = argv[1]
+      if (!id || id.startsWith('-')) throw new Error(`usage: somnia ${command} <id>`)
+      const visibility = command === 'share' ? 'shared' : 'host-only'
+      const result = await somnia.action({ action: 'edit', id, visibility })
+      console.log(JSON.stringify(result, null, 2))
+      break
+    }
     case 'restore': {
       const name = option('--name') || argv[1]
       if (!name) throw new Error('usage: somnia restore <name>')
@@ -70,8 +201,14 @@ try {
       break
     }
     case 'config': {
-      const minutes = Number(option('--minutes', '10'))
-      console.log(JSON.stringify(await somnia.action({ action: 'config', idleMinutes: minutes }), null, 2))
+      const payload = { action: 'config' }
+      if (hasFlag('--minutes')) payload.idleMinutes = Number(option('--minutes', '10'))
+      if (hasFlag('--host')) payload.host = option('--host')
+      if (hasFlag('--sharing')) payload.sharing = option('--sharing')
+      if (hasFlag('--enable')) payload.enabled = true
+      if (hasFlag('--disable')) payload.enabled = false
+      if (payload.idleMinutes === undefined && !payload.host) payload.idleMinutes = 10
+      console.log(JSON.stringify(await somnia.action(payload), null, 2))
       break
     }
     default:
