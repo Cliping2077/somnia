@@ -9,7 +9,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { createSomnia, normalizeText, redactSecrets, salienceOf } from './core.js'
+import { captureChunks, createSomnia, normalizeText, redactSecrets, resolveSomniaDir, salienceOf, toWellFormedString } from './core.js'
 
 export const name = 'memory'
 export const inject = ['tools', 'systemPrompt']
@@ -18,7 +18,7 @@ const DREAM_COOLDOWN_MS = 6 * 60 * 60 * 1000
 const MAX_TIMEOUT_MS = 2_147_483_647
 const MEMORY_ACTIONS = [
   'save', 'search', 'recall', 'list', 'hide', 'show', 'pin', 'forget', 'edit', 'source',
-  'pause', 'resume', 'export', 'dream', 'wash', 'state', 'config', 'snapshots', 'restore',
+  'dream', 'state',
 ]
 
 export const RECALL_MARKER = '[long-term memory]'
@@ -36,28 +36,7 @@ export function messageText(message) {
 function userTextForMemory(message, minLength = 1) {
   const text = messageText(message)
   if (text.length < minLength || /^[/<\[]/.test(text)) return ''
-  return normalizeText(redactSecrets(text)).toWellFormed()
-}
-
-function captureChunks(text) {
-  if (text.length <= 600) return [text]
-  const chunks = []
-  let chunk = ''
-  let length = 0
-  // Keep placeholders and Unicode code points intact at both size limits.
-  for (const [part] of text.matchAll(/\[(?:secret|email|number)\]|./gsu)) {
-    if (length + part.length > 3300) break
-    if (chunk.length + part.length > 550) {
-      chunks.push(chunk)
-      chunk = ''
-    }
-    chunk += part
-    length += part.length
-  }
-  // Capture requires at least three characters after trimming.
-  if (chunk.trim().length < 3) chunks[chunks.length - 1] += chunk
-  else chunks.push(chunk)
-  return chunks
+  return toWellFormedString(normalizeText(redactSecrets(text)))
 }
 
 /**
@@ -75,7 +54,7 @@ export function buildRecallMessage(messages, somnia, opts = {}) {
     .join('\n')
     .trim()
   if (text.length < 8) return null
-  const recall = somnia.retrieve(text, k)
+  const recall = somnia.retrieve(text, k, { host: opts.host })
   const entries = (recall.entries || []).filter((entry) => !entry.superseded)
   // Raw episodes are evidence, not memory: only durable, non-question episodes may be
   // injected, and at most two. Chatter ("...怎么样", "...吗？") stays out.
@@ -136,11 +115,10 @@ async function callModel(services, system, userText, maxTokens, signal) {
 }
 
 export function apply(ctx, config) {
-  const dir = (config && typeof config.dir === 'string' && config.dir.length > 0)
-    ? config.dir
-    : path.join(os.homedir(), '.dsh', 'memory')
+  const dir = resolveSomniaDir(config && typeof config.dir === 'string' && config.dir.length > 0 ? config.dir : undefined)
   const somnia = createSomnia({
     dir,
+    access: { host: 'dsh', scope: typeof config?.workspace === 'string' && config.workspace ? path.resolve(config.workspace) : undefined },
     embed: (config && typeof config.embed === 'function') ? config.embed : undefined,
     generate: async ({ system, user, maxTokens, signal }) => {
       const services = { llm: ctx.get('llm'), defaultModel: ctx.get('agentDefaultModel') }
@@ -179,7 +157,7 @@ export function apply(ctx, config) {
 
   const dreamDeadline = () => {
     const { idleMinutes, lastDreamAt, lastAttemptAt, paused } = somnia.state()
-    if (idleSince === null || dreamAttempted || paused || idleMinutes <= 0) return null
+    if (idleSince === null || dreamAttempted || paused || !somnia.isHostEnabled('dsh') || idleMinutes <= 0) return null
     const idleDelay = idleMinutes * 60 * 1000
     if (!Number.isFinite(idleDelay)) return null
     const lastRun = Math.max(lastDreamAt, lastAttemptAt)
@@ -249,7 +227,7 @@ export function apply(ctx, config) {
     if (!text) return
     const sessionId = session && session.id ? String(session.id) : ''
     rememberQuery(sessionId, text)
-    for (const chunk of captureChunks(text)) somnia.capture(sessionId, chunk)
+    for (const chunk of captureChunks(text)) somnia.capture(sessionId, chunk, { host: 'dsh' })
   })
   ctx.on('agent/disposed', ({ agent }) => {
     if (!statuses.delete(agent?.id)) return
@@ -282,7 +260,7 @@ export function apply(ctx, config) {
       } catch (error) {
         /* fallback to global profile injection */
       }
-      return somnia.injectText(parts.filter(Boolean).join(' '))
+      return somnia.injectText(parts.filter(Boolean).join(' '), { host: 'dsh' })
     },
   })
 
@@ -295,7 +273,7 @@ export function apply(ctx, config) {
     name: 'memory',
     description:
       'Inspect and maintain long-term memory. Pinned and profile entries are injected verbatim; the rest is a summary. '
-      + 'Actions: save (add a foreground entry, optionally pinned), search (entries), recall (entries + episodes, including archive), list (with status filter), pin/unpin, hide/show, forget, edit (change text, scope, or cues), source (why an entry exists), pause/resume (stop or restore injection), export (write a markdown dump), dream, wash, state, config (idleMinutes), snapshots, restore.',
+      + 'Actions: save, search, recall, list, pin, hide, show, forget, edit, source, dream, state. Use the Somnia CLI or Dream Journal for store settings, sharing and snapshots.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -326,8 +304,6 @@ export function apply(ctx, config) {
         status: { type: 'string', enum: ['foreground', 'background'], description: 'Filter for list.' },
         limit: { type: 'number', description: 'Result cap.' },
         contextWindow: { type: 'number', description: 'Adjacent intra-session turns to include on recall (0–3).' },
-        idleMinutes: { type: 'number', description: 'Idle minutes before a nap; 0 disables.' },
-        name: { type: 'string', description: 'Snapshot file name for restore.' },
       },
       required: ['action'],
     },
@@ -352,8 +328,7 @@ export function apply(ctx, config) {
     async execute(args) {
       if (!MEMORY_ACTIONS.includes(args?.action)) throw new Error('Unknown memory action')
       const result = await somnia.action(args)
-      if (args.action === 'config' || args.action === 'pause' || args.action === 'resume') scheduleDream()
-      if (args.action === 'dream' || args.action === 'wash') {
+      if (args.action === 'dream') {
         return { ok: true, action: args.action, result: { lastDreamAt: somnia.state().lastDreamAt, ...result } }
       }
       return { ok: true, action: args.action, result }

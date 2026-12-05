@@ -2,19 +2,81 @@
 
 Somnia is an open-source memory component for AI agents. During an idle
 period, it turns selected conversation excerpts into scoped memory updates
-with citations. A new task can interrupt the background work. Reports and
-snapshots let you inspect changes and recover an earlier memory state. Its
-DeepSeek Harness adapter is an independently maintained community plugin.
-
-[**Download for DeepSeek Harness (ZIP)**](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip) · [Install guide](docs/install-dsh.md) · [简体中文](README.zh.md)
-
-Unzip the download, keep the extracted `dsh-memory` folder, and select it in DeepSeek Harness → **Plugins** → install a local bundle. If you’re building an adapter, use the [source ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip).
+with citations. Reports and snapshots let you inspect changes and recover
+an earlier memory state. Its DeepSeek Harness adapter is an independently
+maintained community plugin.
 
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="Animated DeepSeek Harness and universal Somnia sleep indicators" width="640" />
 
 *Offline demo with synthetic data. The Harness indicator is above the universal indicator.*
 
-[Offline indicator example](examples/sleep-indicator.html) · [Release notes](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)
+[简体中文](README.zh.md)
+
+## Download and first run
+
+For DeepSeek Harness, [download the stable v1.2.0 bundle](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle**. See the [stable release notes](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0) and [DSH installation guide](docs/install-dsh.md).
+
+### Try the v1.3.0 multi-client preview
+
+Extract the supplied preview ZIP to its own directory. Open PowerShell from
+that directory on Windows, or open Terminal on macOS or Linux and change into
+the extracted directory. Run `node --version` to check that Node.js is 22 or
+newer. The commands below work on all three platforms.
+
+1. Run the offline example. It shows how Somnia preserves a durable preference, keeps a one-off instruction scoped to its task, and records the supporting quote. It uses synthetic data and a local model fixture.
+
+   ```sh
+   node examples/quickstart.mjs
+   ```
+
+2. See which clients Somnia detects, then preview the configuration files for one installation target. The commands below use Codex as an example.
+
+   ```sh
+   node bin/somnia.mjs doctor
+   node bin/somnia.mjs install --host codex --dry-run
+   ```
+
+3. Install for that client. Reopen the client and check that its MCP tools include Somnia’s `memory` tool.
+
+   ```sh
+   node bin/somnia.mjs install --host codex
+   ```
+
+4. Open the local Dream Journal to review entries, sources, and snapshots. The Journal lets you choose whether to share an individual entry.
+
+   ```sh
+   node bin/somnia.mjs ui --lang en
+   ```
+
+Add `--hooks` to both the installation preview and the installation command for Claude Code or Codex if you want automatic capture of eligible user prompts and relevant memory at prompt time. In Codex, review and trust the hooks in the client before they can run. To remove the Codex integration and keep the local memory files, run `node bin/somnia.mjs uninstall --host codex`.
+
+Use `--workspace "<absolute path>"` on the preview and install commands to bind MCP to a project. Hooks use the workspace reported by their client. A user-wide MCP connection does not read those project-scoped entries. In the Dream Journal, **Share this memory** shares the summary with other clients in the same workspace, and **Stop sharing** revokes access. The local CLI also supports `share <id>` and `unshare <id>`.
+
+The preview keeps prior memory files on disk. Older entries with no recorded client ownership remain visible in the local journal and are excluded from client-bound recall until you review and explicitly share the desired entries. Keep the stable DSH bundle for everyday use while testing the preview on a separate store.
+
+The included launchers also offer a menu to choose one installation target. On
+Windows, run `.\install-windows.cmd` in PowerShell. On macOS, run
+`bash install-macos.command`. On Linux, run `bash install.sh`. Use the
+`--dry-run` command above to see the configuration paths first. Targets that
+cover related installed clients, such as Gemini CLI and Antigravity, can list
+more than one configuration file.
+
+### What each client gets
+
+The new integrations are a preview. Configuration and adapter tests use local fixtures. Live activation, capture, context delivery, and visual behavior in the third-party clients below have not been verified end to end.
+
+| Client | Preview integration | Sleep indicator |
+| --- | --- | --- |
+| **DeepSeek Harness** (`dsh`) | Local plugin with its own capture, recall, and idle consolidation. Enable the bundle in the Harness Plugin Manager. | Conversation-tail whale and shimmer through the existing Harness adapter. |
+| **Claude Code** (`claude`) | Local MCP. Optional hooks for capturing qualifying user prompts and adding relevant scoped memory. Claude Desktop registration provides the local MCP tool. | The preview does not install an in-app Clawd animation. |
+| **Codex** (`codex`) | Local MCP. Optional trusted hooks for capturing qualifying user prompts and adding relevant scoped memory. | The CLI footer provider requires separate selection in a compatible Codex build. The installer does not enable it. |
+| **Gemini CLI / Google Antigravity** (`gemini`) | Local MCP. | The preview does not enable a hook or terminal animation for these clients. |
+| **Cursor / Windsurf** (`cursor` / `windsurf`) | Local MCP. | No client indicator is installed. |
+| **Gemini, Claude, ChatGPT, and DeepSeek on the web** | [Load the unpacked Chrome / Edge extension](packages/web-sleep/README.md) separately. | An idle overlay based on the webpage’s visible state. It shows no memory or consolidation status. |
+
+Local MCP gives a client the `memory` tool to save, search, and review entries. MCP installs start in local mode with no remote model provider or automatic background model calls. Entries are private to their host by default. To make an entry available to another client, share it explicitly in the Dream Journal. Project-scoped recall still requires a matching workspace, and the receiving client gets the shared memory entry without its raw conversation evidence. The Journal is also where you review or turn off sharing.
+
+[Offline indicator example](examples/sleep-indicator.html)
 
 ## LoCoMo pilot with the DeepSeek API
 
@@ -70,28 +132,9 @@ combined changes in retrieval. [Candidate report](eval/results/locomo-evidence-c
 3. **Dream Rehearsal Gate, Downscale & Freshness** — runs deterministic Pre- vs. Post-Dream synthetic rehearsal (`rehearseConsolidation`, inspired by Google Research `SLEEP` `arXiv:2606.03979` & Anthropic `Dreams`) to seed omitted quote anchors into `cues` and revert destructive `UPDATE` operations that erase concrete facts without a change cue; unused entries fade via Ebbinghaus retention, and dynamic entries older than 24h carry `[verified YYYY-MM-DD]` stamps.
 4. **Archive & Cross-Agent Rule Sync** — rotates restorable snapshots and writes human-readable `MEMORY.md` mirrors. From the project directory, explicitly sync the project's rules into `AGENTS.md` or `CLAUDE.md` with `node bin/somnia.mjs sync-rules --scope my-project --out AGENTS.md`.
 
-Consolidation runs in the background. The adapter cancels it when a new task
-starts, and pending episodes remain available for a later attempt.
-
-## Try it in 30 seconds
-
-Open the checkout or extracted source archive in a terminal with Node.js 22+
-and run:
-
-```bash
-node examples/quickstart.mjs
-```
-
-The example records two synthetic messages, runs one consolidation, and shows
-why one instruction becomes a durable preference while the other stays scoped
-to a single task. It uses a local fixture in place of a model and needs no API
-key or DeepSeek Harness installation.
-
-```text
-Foreground preference · Use dark mode (project drafts, when reviewing)
-Background note · Use light mode (release demo, this demo only)
-Evidence · “Remember: always use dark mode when reviewing project drafts.”
-```
+The DeepSeek Harness adapter runs consolidation in the background and can
+interrupt it when a new task starts. Pending episodes remain available for
+later attempts.
 
 ```
 day  ──►  episodes.jsonl        (fast, 30-day replay window, never injected)
@@ -104,7 +147,7 @@ day  ──►  episodes.jsonl        (fast, 30-day replay window, never injecte
         (slow, injected, foreground / background)
 ```
 
-## Quick start (DSH)
+## DeepSeek Harness adapter
 
 In DSH's **Plugins** page, [install the local bundle](docs/install-dsh.md)
 from this repository's `packages/dsh-memory` directory. Verify that its
@@ -158,8 +201,8 @@ node bin/somnia.mjs report
 node bin/somnia.mjs sync-rules --scope my-project --out AGENTS.md
 ```
 
-The CLI reads the same store as the DSH adapter, so you can audit a dream, hide an
-entry, or roll back a snapshot without opening the app. `npm test` runs the
+Point the CLI at the store used by the adapter to audit a dream, hide an entry,
+or roll back a snapshot without opening the app. `npm test` runs the
 core, mock DSH host, publication safety, and end-to-end memory tests offline.
 
 ## Development and release verification
@@ -171,9 +214,9 @@ Somnia retrieval, and Somnia with consolidation.
 Use Node.js 22 or newer. Set `git config core.hooksPath .githooks` in the
 checkout to validate staged Git objects and the complete outbound commit range.
 New or changed media and other binary files require a separate privacy review.
-Run `node scripts/verify-release.mjs` to verify the two package archives locally.
+Run `node scripts/verify-release.mjs` to verify all five package archives (`@somnia/core`, `dsh-plugin-sleep-memory`, `@somnia/mcp`, `claude-plugin-sleep-memory`, `gemini-plugin-sleep-memory`) locally.
 The GitHub verification workflow starts only when dispatched and does not
-publish either package.
+publish packages automatically.
 
 The DSH plugin installs as a plain directory, so `packages/dsh-memory` carries
 its own copy of the core files (`core.js`, `consolidate.js`, `file-memory.js`).
@@ -188,21 +231,14 @@ memory updates, and writing a report you can review.
 
 ## Other agents
 
-Somnia is split into **`@somnia/core`** (host-agnostic, Node only) and a **DSH adapter**.
-The core takes a storage directory and one `generate()` function; everything else —
-buffer, salience, rewrite prompt, downscale, snapshots, injection, tool actions —
-is already in the core.
+**`@somnia/core`** provides the host-independent memory engine. It takes a
+storage directory and a `generate()` function. **`@somnia/mcp`** exposes memory
+tools to compatible local clients. The DeepSeek Harness adapter connects the
+core to the Harness lifecycle and interface.
 
 To port, implement the six hooks in [docs/porting.md](docs/porting.md) and reuse
 `packages/core/src/somnia.js`. The DSH adapter in `packages/dsh-memory/index.js` is
-the reference implementation (~200 lines of wiring).
-
-## Status
-
-Somnia includes the host-independent core, the DeepSeek Harness adapter,
-and a sleep indicator in the conversation tail. The automated suite and
-package checks have passed on Windows and Ubuntu. The GitHub workflow also
-defines a macOS job for manual verification.
+the reference implementation.
 
 ## Current design and how to verify it
 

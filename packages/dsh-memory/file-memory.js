@@ -44,6 +44,8 @@ export function renderEntryFile(entry) {
     'status: ' + String(entry.status || 'foreground'),
     'scope: ' + scopeBlock(entry.scope),
     ...(entry.subject ? ['subject: ' + String(entry.subject).replace(/\r?\n/g, ' ').trim()] : []),
+    ...(entry.originHost ? ['host: ' + String(entry.originHost).replace(/\r?\n/g, ' ').trim()] : []),
+    ...(entry.visibility === 'host-only' ? ['visibility: host-only'] : []),
     ...(cleanCues.length > 0 ? ['cues: ' + JSON.stringify(cleanCues)] : []),
     ...(entry.source && entry.source.quote ? ['quote: ' + String(entry.source.quote).replace(/\r?\n/g, ' ')] : []),
     ...(entry.source && Array.isArray(entry.source.episodes) && entry.source.episodes.length > 0
@@ -147,6 +149,8 @@ export function parseEntryFile(name, body) {
     confidence: Number(meta.get('confidence')) || 0.6,
     status: meta.get('status') === 'background' ? 'background' : 'foreground',
     subject: meta.get('subject') || undefined,
+    ...(meta.get('host') ? { originHost: meta.get('host') } : {}),
+    ...(meta.get('visibility') === 'host-only' ? { visibility: 'host-only' } : {}),
     ...(cues.length > 0 ? { cues } : {}),
     scope: scope.object.length > 0 ? scope : undefined,
     source: { episodes, quote: meta.get('quote') || '' },

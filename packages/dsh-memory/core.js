@@ -12,7 +12,55 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { OPS_SYSTEM, applyOps, migrateEntries, normalizeCues, normalizeScope, opsPrompt, rehearseConsolidation, scopeLine } from './consolidate.js'
+import { OPS_SYSTEM, applyOps, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, rehearseConsolidation, scopeLine } from './consolidate.js'
+
+export { isPersonalNiche, normalizeHostId, normalizeVisibility }
+
+export const KNOWN_HOSTS = ['dsh', 'claude', 'codex', 'gemini', 'cursor', 'windsurf', 'web', 'mcp', 'cli']
+export const SHARING_MODES = ['smart', 'isolated', 'open']
+
+/** Node 18+ safe lone-surrogate sanitization matching String.prototype.toWellFormed(). */
+export function toWellFormedString(value) {
+  const s = String(value ?? '')
+  return typeof s.toWellFormed === 'function'
+    ? s.toWellFormed()
+    : s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD')
+}
+
+/** Split detailed user turns (>600 chars, up to 3,300 chars) without breaking surrogate pairs or redaction tokens. */
+export function captureChunks(text) {
+  const clean = String(text ?? '')
+  if (clean.length <= 600) return [clean]
+  const chunks = []
+  let chunk = ''
+  let length = 0
+  for (const [part] of clean.matchAll(/\[(?:secret|email|number)\]|./gsu)) {
+    if (length + part.length > 3300) break
+    if (chunk.length + part.length > 550) {
+      chunks.push(chunk)
+      chunk = ''
+    }
+    chunk += part
+    length += part.length
+  }
+  if (chunk.trim().length < 3 && chunks.length > 0) chunks[chunks.length - 1] += chunk
+  else if (chunk.trim().length >= 3) chunks.push(chunk)
+  return chunks
+}
+
+/**
+ * Resolve the shared Somnia store directory.
+ * Honors explicit dir -> SOMNIA_DIR -> ~/.somnia/memory -> existing ~/.dsh/memory (seamless legacy compatibility).
+ */
+export function resolveSomniaDir(explicitDir, env = process.env, homedir = os.homedir()) {
+  if (typeof explicitDir === 'string' && explicitDir.trim().length > 0) return path.resolve(explicitDir.trim())
+  if (env && typeof env.SOMNIA_DIR === 'string' && env.SOMNIA_DIR.trim().length > 0) return path.resolve(env.SOMNIA_DIR.trim())
+  const neutralDir = path.join(homedir, '.somnia', 'memory')
+  if (fs.existsSync(neutralDir)) return neutralDir
+  const legacyDshDir = path.join(homedir, '.dsh', 'memory')
+  if (fs.existsSync(legacyDshDir)) return legacyDshDir
+  return neutralDir
+}
 import { listEntryFiles, readFileEntries, readIndex, slugOf, writeFileMemory } from './file-memory.js'
 
 export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'procedures', 'plans', 'lessons', 'hypotheses', 'notes']
@@ -614,7 +662,17 @@ function readJson(file, fallback) {
  * @param {(req:{system:string,user:string,maxTokens?:number,signal:AbortSignal}) => Promise<string|object>} options.generate
  * @param {() => number} [options.now]
  */
-export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), generate, now = Date.now, embed } = {}) {
+export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.now, embed, access } = {}) {
+  // Only the trusted adapter assigns this identity. Tool arguments never carry authority.
+  const bound = access !== undefined
+  const boundHost = normalizeHostId(access?.host)
+  if (bound && !boundHost) throw new Error('bound access requires a host')
+  if (access?.scope !== undefined && (typeof access.scope !== 'string' || !access.scope.trim())) {
+    throw new Error('bound access scope must be a non-empty workspace identifier')
+  }
+  const workspaceLabel = access?.scope
+  const workspaceScope = workspaceLabel === undefined ? undefined : createHash('sha256').update(workspaceLabel).digest('hex')
+  const queueKey = bound ? createHash('sha256').update(JSON.stringify([boundHost, workspaceScope])).digest('hex') : null
   const storeKey = path.resolve(dir)
   const paths = {
     dir,
@@ -626,6 +684,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     report: path.join(dir, 'dream-report.md'),
     journal: path.join(dir, 'dream-journal.json'),
     state: path.join(dir, 'state.json'),
+    lock: path.join(dir, '.store-write.lock'),
     legacy: path.join(dir, 'store.json'),
   }
 
@@ -633,6 +692,95 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
   let loadedVersion = null
   let runtime = null
   let runtimeVersion = null
+  let writingStore = false
+  const lockWaiter = new Int32Array(new SharedArrayBuffer(4))
+
+  function withLockReleaseGuard(run, wait) {
+    // Recovery coordinates with releases so a waiter cannot delete a successor's lock.
+    const guard = paths.lock + '.recovery'
+    const deadline = Date.now() + 3000
+    let recovery
+    while (recovery === undefined) {
+      try {
+        recovery = fs.openSync(guard, 'wx', 0o600)
+      } catch (error) {
+        if (error?.code !== 'EEXIST') throw error
+        if (!wait) return
+        if (Date.now() >= deadline) throw new Error('Somnia storage lock recovery is busy')
+        Atomics.wait(lockWaiter, 0, 0, 10)
+      }
+    }
+    try { return run() } finally {
+      try { fs.closeSync(recovery) } finally { fs.unlinkSync(guard) }
+    }
+  }
+
+  function removeExitedWriter() {
+    withLockReleaseGuard(() => {
+      const stat = fs.lstatSync(paths.lock, { throwIfNoEntry: false })
+      if (!stat?.isFile() || stat.size === 0 || stat.size > 16) return
+      const content = fs.readFileSync(paths.lock, 'utf8')
+      if (!/^[1-9][0-9]{0,9}$/.test(content)) return
+      try {
+        process.kill(Number(content), 0)
+      } catch (error) {
+        if (error?.code === 'ESRCH') fs.unlinkSync(paths.lock)
+      }
+    }, false)
+  }
+
+  // Serialize short read/modify/write operations across adapters. A dream releases this
+  // lock before awaiting the provider, then validates its snapshot during the commit.
+  function withStoreWrite(run) {
+    if (writingStore) return run()
+    fs.mkdirSync(paths.dir, { recursive: true, mode: 0o700 })
+    const deadline = Date.now() + 3000
+    let lock
+    let nextRecovery = 0
+    while (lock === undefined) {
+      try {
+        lock = fs.openSync(paths.lock, 'wx', 0o600)
+      } catch (error) {
+        if (error?.code !== 'EEXIST') throw error
+        const current = Date.now()
+        if (current >= deadline) throw new Error('Somnia storage is busy')
+        if (current >= nextRecovery) {
+          removeExitedWriter()
+          nextRecovery = current + 250
+        }
+        Atomics.wait(lockWaiter, 0, 0, 10)
+      }
+    }
+    writingStore = true
+    try {
+      fs.writeFileSync(lock, String(process.pid))
+      return run()
+    } catch (error) {
+      memory = null
+      runtime = null
+      throw error
+    } finally {
+      writingStore = false
+      try { fs.closeSync(lock) } finally {
+        withLockReleaseGuard(() => fs.unlinkSync(paths.lock), true)
+      }
+    }
+  }
+
+  function sanitizeHostsMap(rawHosts) {
+    if (!rawHosts || typeof rawHosts !== 'object' || Array.isArray(rawHosts)) return {}
+    const out = {}
+    for (const [key, val] of Object.entries(rawHosts)) {
+      const host = normalizeHostId(key)
+      if (!host || !val || typeof val !== 'object') continue
+      out[host] = {
+        enabled: val.enabled !== false,
+        sleepIndicator: val.sleepIndicator !== false,
+        sharing: SHARING_MODES.includes(val.sharing) ? val.sharing : 'smart',
+      }
+    }
+    return out
+  }
 
   function loadState() {
     const version = fileVersion(paths.state)
@@ -648,8 +796,62 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       lastWashAt: Number(parsed.lastWashAt) || 0,
       idleMinutes: Number.isFinite(parsed.idleMinutes) && parsed.idleMinutes >= 0 ? parsed.idleMinutes : 10,
       paused: parsed.paused === true,
+      hosts: sanitizeHostsMap(parsed.hosts),
     }
     return runtime
+  }
+
+  function hostConfig(hostId) {
+    const host = normalizeHostId(hostId)
+    const base = { enabled: true, sleepIndicator: true, sharing: 'smart' }
+    if (!host) return base
+    const saved = loadState().hosts?.[host]
+    return saved ? { ...base, ...saved } : base
+  }
+
+  function isHostEnabled(hostId) {
+    const state = loadState()
+    if (state.paused === true) return false
+    return hostConfig(hostId).enabled !== false
+  }
+
+  function boundScope(scope) {
+    return workspaceLabel === undefined ? normalizeScope(scope) : normalizeScope({ ...scope, object: redactSecrets(workspaceLabel) })
+  }
+
+  function belongsToBoundScope(item) {
+    return normalizeHostId(item?.originHost || item?.host) === boundHost
+      && item?.workspaceScope === workspaceScope
+  }
+
+  function entryForReader(entry) {
+    if (!bound || belongsToBoundScope(entry)) return entry
+    const { source, history, ...shared } = entry
+    return shared
+  }
+
+  function canChangeEntry(item, callerHost) {
+    return bound ? belongsToBoundScope(item) : canHostSee(item, callerHost)
+  }
+
+  /** Ecological niche & host isolation filter (Contextual Integrity across multi-AI sharing). */
+  function canHostSee(item, callerHost) {
+    const caller = boundHost || normalizeHostId(callerHost)
+    if (!caller) return true
+    if (bound && (!isHostEnabled(caller) || item?.workspaceScope !== workspaceScope)) return false
+    const callerCfg = hostConfig(caller)
+    if (!callerCfg.enabled) return false
+    const origin = normalizeHostId(item?.originHost || item?.host)
+    if (origin && origin === caller) return true
+    if (origin && hostConfig(origin).sharing === 'isolated') return false
+    if (callerCfg.sharing === 'isolated') return false
+    if (bound) return item?.visibility === 'shared' && item?.sharedByUser === true
+    if (item?.visibility === 'host-only') return false
+    if (callerCfg.sharing === 'smart') {
+      const probe = `${item?.text || ''} ${item?.source?.quote || ''}`
+      if (isPersonalNiche(probe)) return false
+    }
+    return true
   }
 
   function persistState() {
@@ -658,11 +860,13 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
   }
 
   function setState(next) {
-    const data = loadState()
-    if (data.state === next) return
-    data.state = next
-    data.since = now()
-    persistState()
+    return withStoreWrite(() => {
+      const data = loadState()
+      if (data.state === next) return
+      data.state = next
+      data.since = now()
+      persistState()
+    })
   }
 
   function emptyMemory() {
@@ -687,6 +891,10 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
           washThrough: Number.isSafeInteger(washThrough) && washThrough >= 0 && washThrough <= through ? washThrough : null,
         }
       }
+      if (parsed.dreamQueues && typeof parsed.dreamQueues === 'object' && !Array.isArray(parsed.dreamQueues)) {
+        memory.dreamQueues = Object.fromEntries(Object.entries(parsed.dreamQueues).filter(([key, through]) =>
+          /^[a-f0-9]{64}$/.test(key) && Number.isSafeInteger(through) && through >= 0))
+      }
       // The file mirror is user-editable: both edits AND file deletions on disk win over earlier JSON.
       const mirrorDir = path.join(paths.dir, 'memory')
       const indexBody = readIndex(mirrorDir)
@@ -706,6 +914,8 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
           if (existing !== undefined) {
             existing.text = fileEntry.text
             if (fileEntry.scope !== undefined) existing.scope = fileEntry.scope
+            if (fileEntry.originHost !== undefined) existing.originHost = fileEntry.originHost
+            if (fileEntry.visibility !== undefined) existing.visibility = fileEntry.visibility
             if (Array.isArray(fileEntry.cues) && fileEntry.cues.length > 0) existing.cues = fileEntry.cues
             existing.status = fileEntry.status
             existing.confidence = fileEntry.confidence
@@ -773,19 +983,33 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     }
   }
 
-  function capture(session, text, { id } = {}) {
+  function capture(session, text, { id, host, visibility } = {}) {
+    const normHost = boundHost || normalizeHostId(host)
+    if (normHost && !isHostEnabled(normHost)) return false
     const clean = normalizeText(redactSecrets(text))
     if (clean.length < 3 || clean.length > 600) return false
     try {
-      fs.mkdirSync(paths.dir, { recursive: true, mode: 0o700 })
-      const episodeId = typeof id === 'string' && /^[a-z0-9_.:-]{1,80}$/i.test(redactSecrets(id)) ? id : randomUUID()
-      const record = { id: episodeId, t: now(), session: redactSecrets(session), text: clean }
-      if (typeof embed === 'function') {
-        const vector = embed(clean)
-        if (Array.isArray(vector) && vector.length > 0) record.v = vector
-      }
-      fs.appendFileSync(paths.episodes, JSON.stringify(record) + '\n', { encoding: 'utf8', mode: 0o600 })
-      return true
+      return withStoreWrite(() => {
+        const episodeId = typeof id === 'string' && /^[a-z0-9_.:-]{1,80}$/i.test(redactSecrets(id)) ? id : randomUUID()
+        const autoHostOnly = bound || visibility === 'host-only' || (
+          visibility !== 'shared' && Boolean(normHost) && (hostConfig(normHost).sharing === 'isolated' || isPersonalNiche(clean))
+        )
+        const record = {
+          id: episodeId,
+          t: now(),
+          session: redactSecrets(session),
+          ...(normHost ? { host: normHost } : {}),
+          ...(bound && workspaceScope !== undefined ? { workspaceScope } : {}),
+          ...(autoHostOnly ? { visibility: 'host-only' } : {}),
+          text: clean,
+        }
+        if (typeof embed === 'function') {
+          const vector = embed(clean)
+          if (Array.isArray(vector) && vector.length > 0) record.v = vector
+        }
+        fs.appendFileSync(paths.episodes, JSON.stringify(record) + '\n', { encoding: 'utf8', mode: 0o600 })
+        return true
+      })
     } catch (error) {
       return false
     }
@@ -876,14 +1100,16 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     return ` [verified ${new Date(ts).toISOString().slice(0, 10)}]`
   }
 
-  function injectText(rawContext) {
+  function injectText(rawContext, { host = boundHost } = {}) {
     if (loadState().paused === true) return ''
+    if ((boundHost || host) && !isHostEnabled(boundHost || host)) return ''
     const context = normalizeText(rawContext).toLowerCase()
     const data = loadMemory()
     const at = now()
     const active = data.entries.filter((entry) =>
       !entry.supersededBy
       && !(Number.isFinite(entry.validTo) && entry.validTo <= at)
+      && canHostSee(entry, host)
       && (!entry.scope?.excludes || !context.includes(String(entry.scope.excludes).toLowerCase())))
     const pinned = active.filter((entry) => entry.pinned)
     const profile = active.filter((entry) => !entry.pinned
@@ -941,6 +1167,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
   /** Project active preferences, feedback guardrails, and procedures into AGENTS.md / CLAUDE.md
    *  between <!-- somnia:start --> and <!-- somnia:end --> markers without clobbering user content. */
   function syncRules({ file = 'AGENTS.md', scope: scopeFilter } = {}) {
+    if (bound) throw new Error('sync-rules requires local administration')
     const scopeKey = normalizeText(scopeFilter).toLowerCase()
     if (!scopeKey) throw new Error('syncRules requires an explicit scope')
     const target = path.resolve(String(file))
@@ -1000,6 +1227,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
   }
 
   async function dream(reason = 'manual') {
+    if (bound && (reason === 'wash' || !isHostEnabled(boundHost))) return { skipped: true }
     if (activeDreams.has(storeKey)) return { skipped: true }
     let state = loadState()
     if (state.paused || (reason === 'idle' && state.idleMinutes === 0)) return { skipped: true }
@@ -1009,17 +1237,36 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     const startedAt = now()
     reason = redactSecrets(reason)
     try {
-      setState('sleeping')
-      writeJournal({ phase: 'replay', reason, startedAt })
-      const since = reason === 'wash' ? 0 : state.lastDreamAt
-      const before = loadMemory()
-      const beforeVersion = loadedVersion
-      const allEpisodes = trimEpisodes(before.dreamProgress?.through ?? 0)
+      const initial = withStoreWrite(() => {
+        state = loadState()
+        if (state.paused || (reason === 'idle' && state.idleMinutes === 0)
+          || (bound && !isHostEnabled(boundHost))) return null
+        setState('sleeping')
+        writeJournal({ phase: 'replay', reason, startedAt })
+        const before = loadMemory()
+        const beforeVersion = loadedVersion
+        const sequenceFloor = Object.values(before.dreamQueues || {}).reduce(
+          (highest, through) => Math.max(highest, through), before.dreamProgress?.through || 0)
+        return { before, beforeVersion, episodes: trimEpisodes(sequenceFloor) }
+      })
+      if (!initial) return { skipped: true }
+      const { before, beforeVersion } = initial
+      // Host-owned episodes go only to their bound workspace's model. A hostless local
+      // runner can process legacy, unowned data without borrowing a host's authority.
+      const inDreamPartition = bound
+        ? (item) => belongsToBoundScope(item) && item.sharedByUser !== true
+        : (item) => !normalizeHostId(item?.originHost || item?.host)
+      const originalEntries = before.entries
+      const partitionEntries = originalEntries.filter(inDreamPartition)
+      const allEpisodes = initial.episodes.filter(inDreamPartition)
       // Legacy timestamps cannot establish the order of captures in the same millisecond.
       // Retain the ambiguous boundary and its suffix for a single conservative migration.
       let progress = before.dreamProgress
-      if (!progress) {
-        const firstPending = allEpisodes.findIndex((entry) => entry.t >= state.lastDreamAt)
+      if (bound) {
+        progress = { through: before.dreamQueues?.[queueKey] ?? 0, washThrough: null }
+      } else if (!progress) {
+        const legacyLastDreamAt = before.dreamQueues ? 0 : state.lastDreamAt
+        const firstPending = allEpisodes.findIndex((entry) => entry.t >= legacyLastDreamAt)
         const processedCount = firstPending === -1 ? allEpisodes.length : firstPending
         progress = { through: allEpisodes[processedCount - 1]?.sequence ?? 0, washThrough: null }
       }
@@ -1037,7 +1284,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       // Surprise-Gated Idle Consolidation (Google Titans / Dylan Zhang 2026):
       // During background idle triggers, if pending turns are purely low-surprise chatter or redundant
       // restatements of already-stored memories (without explicit rules/corrections), skip LLM rewrite.
-      const maxSurprise = batchWindow.reduce((max, ep) => Math.max(max, surpriseOf(ep.text, before.entries)), 0)
+      const maxSurprise = batchWindow.reduce((max, ep) => Math.max(max, surpriseOf(ep.text, partitionEntries)), 0)
       const hasDirective = batchWindow.some((ep) => { const b = stripTurnHeader(ep.text); return EXPLICIT.test(b) || CORRECTION.test(b) })
       const idleGated = reason === 'idle' && batchWindow.length > 0 && !hasDirective && (newEpisodes.length === 0 || maxSurprise < IDLE_SURPRISE_THRESHOLD)
 
@@ -1046,7 +1293,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       const replayRoom = Math.min(REPLAY_OLD_MAX, EPISODE_SALIENT_MAX - newEpisodes.length)
       const replayed = shouldRewrite ? sampleEvenly(oldPool, replayRoom).map((entry) => ({ ...entry, replayed: true })) : []
       const salient = newEpisodes.concat(replayed)
-      let next = before.entries
+      let next = partitionEntries
       let engine = idleGated ? 'gated' : 'maintenance'
       let hypotheses = []
       let rehearsal = null
@@ -1065,7 +1312,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
           try {
             generated = await Promise.race([generate({
               system: OPS_SYSTEM,
-              user: opsPrompt(before, salient, startedAt),
+              user: opsPrompt({ entries: partitionEntries }, salient, startedAt),
               maxTokens: 8000,
               signal,
             }), interrupted])
@@ -1093,9 +1340,29 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
           writeJournal({ phase: 'ops-rejected', reason, receivedOutput: typeof text === 'string' })
         }
         if (usable) {
-          const applied = applyOps(sanitizeMemory(parsed.ops), before, startedAt, salient)
+          const ops = sanitizeMemory(parsed.ops)
+          if (bound && workspaceLabel !== undefined) {
+            for (const op of ops) {
+              if (op && typeof op.scope === 'object' && op.scope !== null) op.scope = boundScope(op.scope)
+            }
+          }
+          const applied = applyOps(ops, { entries: partitionEntries }, startedAt, salient)
+          const previousIds = new Set(partitionEntries.map((entry) => entry.id))
+          for (const entry of applied.entries) {
+            if (previousIds.has(entry.id)) continue
+            if (bound) {
+              entry.originHost = boundHost
+              entry.visibility = 'host-only'
+              if (workspaceScope !== undefined) {
+                entry.workspaceScope = workspaceScope
+                entry.scope = boundScope(entry.scope)
+              }
+            } else {
+              delete entry.originHost
+            }
+          }
           // Stage 2: Google SLEEP Curated Rehearsal & Anti-Degradation Verification
-          const verified = rehearseConsolidation(before.entries, sanitizeMemory(applied.entries), applied.results, rankScore)
+          const verified = rehearseConsolidation(partitionEntries, sanitizeMemory(applied.entries), applied.results, rankScore)
           next = verified.entries
           rehearsal = verified.rehearsal
           opStats = applied.results
@@ -1103,64 +1370,75 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
         } else {
           // Ops unusable: keep the previous curated entries. No whole-store rewrite exists any more,
           // so a failed dream can only fail to add — it can never erase.
-          next = before.entries
+          next = partitionEntries
           engine = 'fallback'
         }
       }
 
-      writeJournal({ phase: 'downscale', reason, startedAt, engine })
-      const finalEntries = engine === 'fallback' ? before.entries : downscale(next, startedAt)
-      const costCny = estimateCostCny(usage)
-      if (engine === 'model' || engine === 'fallback') snapshotMemory()
-      const beforeCount = memory.entries.length
-      memory.entries = finalEntries
-      const advances = engine !== 'fallback' && (engine === 'model' || engine === 'gated' || newEpisodes.length === 0)
-      if (advances) {
-        // Commit replay progress atomically with the memory changes it covers.
-        memory.dreamProgress = {
-          through: Math.max(progress.through, through),
-          washThrough: reason === 'wash' ? (hasBacklog ? through : null) : progress.washThrough,
+      return withStoreWrite(() => {
+        state = loadState()
+        if (signal.aborted || state.paused || state.state !== 'sleeping' || beforeVersion !== fileVersion(paths.memory)) {
+          writeJournal({ phase: 'interrupted', reason, startedAt })
+          return { interrupted: true }
         }
-      }
-      persistMemory({ interrupt: false })
-      state.lastAttemptAt = startedAt
-      if (advances) {
-        state.lastDreamAt = startedAt
-        if (reason === 'wash' && !hasBacklog) state.lastWashAt = startedAt
-      }
-      persistState()
-      const backlogRemaining = eligible.length - (advances ? newEpisodes.length : 0)
+        writeJournal({ phase: 'downscale', reason, startedAt, engine })
+        const finalEntries = engine === 'fallback' ? partitionEntries : downscale(next, startedAt)
+        const costCny = estimateCostCny(usage)
+        if (engine === 'model' || engine === 'fallback') snapshotMemory()
+        const beforeCount = partitionEntries.length
+        memory.entries = originalEntries.filter((entry) => !inDreamPartition(entry)).concat(finalEntries)
+        const advances = engine !== 'fallback' && (engine === 'model' || engine === 'gated' || newEpisodes.length === 0)
+        if (advances) {
+          // Commit replay progress atomically with the memory changes it covers.
+          if (bound) {
+            memory.dreamQueues = { ...memory.dreamQueues, [queueKey]: Math.max(progress.through, through) }
+          } else {
+            memory.dreamProgress = {
+              through: Math.max(progress.through, through),
+              washThrough: reason === 'wash' ? (hasBacklog ? through : null) : progress.washThrough,
+            }
+          }
+        }
+        persistMemory({ interrupt: false })
+        state.lastAttemptAt = startedAt
+        if (advances) {
+          state.lastDreamAt = startedAt
+          if (reason === 'wash' && !hasBacklog) state.lastWashAt = startedAt
+        }
+        persistState()
+        const backlogRemaining = eligible.length - (advances ? newEpisodes.length : 0)
 
-      writeReport(startedAt, [
-        `- Reason: ${reason}`,
-        `- Engine: ${engine}`,
-        `- Max episode surprise: ${maxSurprise}`,
-        `- Episodes in buffer: ${allEpisodes.length}`,
-        `- New episodes since last dream: ${since === 0 ? 'all' : new Date(since).toISOString()}`,
-        `- Salient episodes: ${salient.length}`,
-        `- Replayed older: ${replayed.length}`,
-        `- Pending eligible episodes: ${backlogRemaining}`,
-        `- Entries: ${beforeCount} -> ${finalEntries.length}`,
-        ...(rehearsal ? [`- Dream rehearsal: ${rehearsal.passed}/${rehearsal.probes} probes passed, ${rehearsal.cueEnriched} cue-seeded, ${rehearsal.reverted} destructive update(s) reverted`] : []),
-        `- Hypotheses: ${hypotheses.length}`,
-        `- Tokens: ${usage ? `${usage.inputTokens ?? usage.prompt_tokens ?? '?'} in / ${usage.outputTokens ?? usage.completion_tokens ?? '?'} out` : 'n/a'}`,
-        `- Cost estimate (CNY, flash off-peak): ${costCny === null ? 'n/a' : costCny}`,
-        '',
-        '## Kept',
-        ...(finalEntries.filter((entry) => entry.status === 'foreground').length === 0
-          ? ['- none']
-          : finalEntries.filter((entry) => entry.status === 'foreground').map((entry) => `- [${entry.section}] ${entry.text}`)),
-        '',
-        '## Background',
-        ...(finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').length === 0
-          ? ['- none']
-          : finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').map((entry) => `- [${entry.section}] ${entry.text}`)),
-        '',
-        '## Hypotheses',
-        ...(hypotheses.length === 0 ? ['- none'] : hypotheses.map((entry) => `- ${entry.text}`)),
-      ])
-      writeJournal({ phase: 'done', reason, startedAt, finishedAt: now(), engine, maxSurprise, backlogRemaining, rehearsal, episodes: salient.length, entries: finalEntries.length, hypotheses: hypotheses.length, usage, costCny })
-      return { engine, unusable, maxSurprise, backlogRemaining, rehearsal, entries: finalEntries.length, hypotheses: hypotheses.length, episodes: salient.length, usage, costCny }
+        writeReport(startedAt, [
+          `- Reason: ${reason}`,
+          `- Engine: ${engine}`,
+          `- Max episode surprise: ${maxSurprise}`,
+          `- Episodes in buffer: ${allEpisodes.length}`,
+          `- New episodes since last dream: ${pending.length}`,
+          `- Salient episodes: ${salient.length}`,
+          `- Replayed older: ${replayed.length}`,
+          `- Pending eligible episodes: ${backlogRemaining}`,
+          `- Entries: ${beforeCount} -> ${finalEntries.length}`,
+          ...(rehearsal ? [`- Dream rehearsal: ${rehearsal.passed}/${rehearsal.probes} probes passed, ${rehearsal.cueEnriched} cue-seeded, ${rehearsal.reverted} destructive update(s) reverted`] : []),
+          `- Hypotheses: ${hypotheses.length}`,
+          `- Tokens: ${usage ? `${usage.inputTokens ?? usage.prompt_tokens ?? '?'} in / ${usage.outputTokens ?? usage.completion_tokens ?? '?'} out` : 'n/a'}`,
+          `- Cost estimate (CNY, flash off-peak): ${costCny === null ? 'n/a' : costCny}`,
+          '',
+          '## Kept',
+          ...(finalEntries.filter((entry) => entry.status === 'foreground').length === 0
+            ? ['- none']
+            : finalEntries.filter((entry) => entry.status === 'foreground').map((entry) => `- [${entry.section}] ${entry.text}`)),
+          '',
+          '## Background',
+          ...(finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').length === 0
+            ? ['- none']
+            : finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').map((entry) => `- [${entry.section}] ${entry.text}`)),
+          '',
+          '## Hypotheses',
+          ...(hypotheses.length === 0 ? ['- none'] : hypotheses.map((entry) => `- ${entry.text}`)),
+        ])
+        writeJournal({ phase: 'done', reason, startedAt, finishedAt: now(), engine, maxSurprise, backlogRemaining, rehearsal, episodes: salient.length, entries: finalEntries.length, hypotheses: hypotheses.length, usage, costCny })
+        return { engine, unusable, maxSurprise, backlogRemaining, rehearsal, entries: finalEntries.length, hypotheses: hypotheses.length, episodes: salient.length, usage, costCny }
+      })
     } catch (error) {
       // A failed write may leave dirty in-process objects. Reload durable progress on retry.
       memory = null
@@ -1178,19 +1456,35 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     }
   }
 
-  function saveEntry(args) {
+  function saveEntry(args, callOpts = {}) {
     const data = loadMemory()
     const text = normalizeText(redactSecrets(args.text))
     if (text.length === 0) throw new Error('text is required')
     const section = SECTION_OF_KIND[args.kind] || 'notes'
     const subject = normalizeSubject(redactSecrets(args.subject))
+    const originHost = boundHost || normalizeHostId(args.host || args.originHost || callOpts.host)
+    const scope = normalizeScope(sanitizeMemory(args.scope))
+    const effectiveScope = bound ? boundScope(scope) : scope
+    const autoHostOnly = bound || args.visibility === 'host-only' || (
+      args.visibility !== 'shared' && Boolean(originHost) && (hostConfig(originHost).sharing === 'isolated' || isPersonalNiche(text))
+    )
+    const sharedByUser = !bound && !callOpts.host && args.visibility === 'shared'
+    const visibility = autoHostOnly ? 'host-only' : (sharedByUser ? 'shared' : undefined)
     const at = now()
-    const existing = data.entries.find((entry) => entry.section === section && entry.text === text)
+    const existing = data.entries.find((entry) => entry.section === section && entry.text === text
+      && normalizeHostId(entry.originHost) === originHost
+      && entry.workspaceScope === workspaceScope
+      && JSON.stringify(normalizeScope(entry.scope) || null) === JSON.stringify(effectiveScope || null)
+      && (!bound || entry.sharedByUser !== true))
     if (existing !== undefined) {
       existing.confidence = Math.max(existing.confidence, clamp(args.confidence ?? 0.6))
       existing.status = 'foreground'
       if (args.pinned) existing.pinned = true
       if (subject !== undefined) existing.subject = subject
+      if (originHost && !existing.originHost) existing.originHost = originHost
+      if (visibility) existing.visibility = visibility
+      if (sharedByUser) existing.sharedByUser = true
+      else if (visibility === 'host-only') delete existing.sharedByUser
       existing.reviewedAt = at
       persistMemory()
       return existing
@@ -1200,6 +1494,11 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       confidence: clamp(args.confidence ?? 0.6),
       status: 'foreground',
       pinned: Boolean(args.pinned),
+      ...(originHost ? { originHost } : {}),
+      ...(visibility ? { visibility } : {}),
+      ...(sharedByUser ? { sharedByUser: true } : {}),
+      ...(effectiveScope ? { scope: effectiveScope } : {}),
+      ...(bound && workspaceScope !== undefined ? { workspaceScope } : {}),
       history: [],
       cues: normalizeCues(Array.isArray(args.cues) ? args.cues.map(redactSecrets) : args.cues),
       subject,
@@ -1207,20 +1506,24 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     }
     snapshotMemory()
     data.entries.unshift(entry)
-    if (data.entries.length > MEMORY_MAX) {
-      const pinnedEntries = data.entries.filter((item) => item.pinned)
-      const rest = data.entries.filter((item) => !item.pinned).slice(0, Math.max(0, MEMORY_MAX - pinnedEntries.length))
-      data.entries = pinnedEntries.concat(rest)
+    const partition = bound ? data.entries.filter(belongsToBoundScope) : data.entries
+    if (partition.length > MEMORY_MAX) {
+      const pinnedEntries = partition.filter((item) => item.pinned)
+      const rest = partition.filter((item) => !item.pinned).slice(0, Math.max(0, MEMORY_MAX - pinnedEntries.length))
+      const otherEntries = bound ? data.entries.filter((item) => !belongsToBoundScope(item)) : []
+      data.entries = otherEntries.concat(pinnedEntries, rest)
     }
     persistMemory()
     return entry
   }
 
-  function searchEntries(query, limit) {
+  function searchEntries(query, limit, { callerHost, filterHost } = {}) {
     const data = loadMemory()
     const at = now()
+    const targetHost = normalizeHostId(filterHost)
     const scored = data.entries
       .filter((entry) => !entry.supersededBy && !(Number.isFinite(entry.validTo) && entry.validTo <= at))
+      .filter((entry) => canHostSee(entry, callerHost) && (!targetHost || normalizeHostId(entry.originHost) === targetHost))
       .map((entry) => {
         const raw = rankScore(query, [entry.text, entry.scope?.object, entry.scope?.situation, ...(entry.cues || [])].filter(Boolean).join(' '))
         return { entry, score: entry.status === 'foreground' ? raw * 1.15 : raw }
@@ -1228,17 +1531,18 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       .filter(({ score }) => score > 0)
       .sort((left, right) => right.score - left.score)
       .slice(0, limit)
-    for (const { entry } of scored) {
+    const owned = scored.filter(({ entry }) => canChangeEntry(entry, callerHost))
+    for (const { entry } of owned) {
       entry.uses = (entry.uses || 0) + 1
       entry.lastUsedAt = now()
     }
-    if (scored.length > 0) persistMemory()
-    return scored.map(({ entry }) => entry)
+    if (owned.length > 0) persistMemory()
+    return scored.map(({ entry }) => entryForReader(entry))
   }
 
-  function setStatus(id, status) {
+  function setStatus(id, status, callerHost) {
     const data = loadMemory()
-    const entry = data.entries.find((item) => item.id === id)
+    const entry = data.entries.find((item) => item.id === id && canChangeEntry(item, callerHost))
     if (entry === undefined) return false
     entry.status = status
     entry.reviewedAt = now()
@@ -1259,12 +1563,18 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     return { entries: memory.entries.length }
   }
 
-  function retrieve(query, limit = 8, { contextWindow = 0 } = {}) {
+  function retrieve(query, limit = 8, options = {}) {
+    return withStoreWrite(() => retrieveAndRecordUse(query, limit, options))
+  }
+
+  function retrieveAndRecordUse(query, limit, { contextWindow = 0, host: callerHost, filterHost } = {}) {
     const text = normalizeText(redactSecrets(query))
-    if (text.length === 0) return { entries: [], episodes: [] }
+    callerHost = boundHost || callerHost
+    if (text.length === 0 || (callerHost && !isHostEnabled(callerHost))) return { entries: [], episodes: [] }
+    const targetHost = normalizeHostId(filterHost)
     const data = loadMemory()
-    const active = loadEpisodes()
-    const archived = loadArchivedEpisodes()
+    const active = loadEpisodes().filter((ep) => canHostSee(ep, callerHost) && (!targetHost || normalizeHostId(ep.host) === targetHost))
+    const archived = loadArchivedEpisodes().filter((ep) => canHostSee(ep, callerHost) && (!targetHost || normalizeHostId(ep.host) === targetHost))
     const episodePool = active.concat(archived)
     const epTexts = episodePool.map((episode) => episode.text)
     const bm25 = bm25Scores(text, epTexts)
@@ -1273,7 +1583,9 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     const queryVec = typeof embed === 'function' ? (() => { const q = embed(text); return Array.isArray(q) ? q : null })() : null
 
     // 1. Score curated entries (including precomputed sleep-time `cues` & scope)
-    const entryDocs = data.entries.map((entry) => [
+    const candidateEntries = data.entries.filter((entry) =>
+      canHostSee(entry, callerHost) && (!targetHost || normalizeHostId(entry.originHost) === targetHost))
+    const entryDocs = candidateEntries.map((entry) => [
       entry.text,
       entry.scope?.object,
       entry.scope?.situation,
@@ -1287,8 +1599,8 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     const citedBoostById = new Map()
     const scored = []
 
-    for (let i = 0; i < data.entries.length; i += 1) {
-      const entry = data.entries[i]
+    for (let i = 0; i < candidateEntries.length; i += 1) {
+      const entry = candidateEntries[i]
       const lexical = rankScore(text, entryDocs[i])
       const bm = maxEntryBm25 > 0 ? entryBm25[i] / maxEntryBm25 : 0
       let score = lexical * 0.25 + entryIdfCov[i] * 0.25 + bm * 0.50
@@ -1348,13 +1660,12 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     scored.sort((left, right) => (right.score - left.score) || (timeOf(right) - timeOf(left)))
     const top = scored.slice(0, limit)
     const at = now()
-    for (const hit of top) {
-      if (hit.kind === 'entry') {
-        hit.entry.uses = (hit.entry.uses || 0) + 1
-        hit.entry.lastUsedAt = at
-      }
+    const ownedHits = top.filter((hit) => hit.kind === 'entry' && canChangeEntry(hit.entry, callerHost))
+    for (const { entry } of ownedHits) {
+      entry.uses = (entry.uses || 0) + 1
+      entry.lastUsedAt = at
     }
-    if (top.some((hit) => hit.kind === 'entry')) persistMemory()
+    if (ownedHits.length > 0) persistMemory()
     const entryHits = top.filter((hit) => hit.kind === 'entry')
     const superseded = new Set()
     const groupsByScopeAndSubject = new Map()
@@ -1409,39 +1720,56 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       episodes = episodes.map(({ _idx, ...rest }) => rest)
     }
     return {
-      entries: entryHits.map((hit) => ({ ...hit.entry, score: hit.score, superseded: superseded.has(hit.entry.id) })),
+      entries: entryHits.map((hit) => ({ ...entryForReader(hit.entry), score: hit.score, superseded: superseded.has(hit.entry.id) })),
       episodes,
       timeline: episodes.slice().sort((left, right) => (left.t || 0) - (right.t || 0)),
     }
   }
 
-  async function action(args) {
+  async function action(args, callOpts = {}) {
+    const readOnly = ['list', 'source', 'state', 'snapshots'].includes(args.action)
+    if (readOnly || args.action === 'dream' || args.action === 'wash') return dispatchAction(args, callOpts)
+    return withStoreWrite(() => dispatchAction(args, callOpts))
+  }
+
+  function dispatchAction(args, callOpts) {
+    const callerHost = boundHost || normalizeHostId(callOpts.host)
+    if (bound) {
+      if (['config', 'pause', 'resume', 'export', 'wash', 'snapshots', 'restore'].includes(args.action)) {
+        throw new Error(args.action + ' requires local administration')
+      }
+      if (args.action !== 'state' && !isHostEnabled(boundHost)) throw new Error('Somnia memory is disabled for this host')
+    }
     switch (args.action) {
-      case 'save': return saveEntry(args)
+      case 'save': return saveEntry(args, { host: callerHost })
       case 'search': {
         if (typeof args.query !== 'string' || args.query.trim().length === 0) throw new Error('search requires query')
-        return searchEntries(args.query, Math.min(Math.max(Number(args.limit) || 5, 1), 50))
+        return searchEntries(args.query, Math.min(Math.max(Number(args.limit) || 5, 1), 50), { callerHost, filterHost: args.host })
       }
       case 'recall': {
         if (typeof args.query !== 'string' || args.query.trim().length === 0) throw new Error('recall requires query')
         const contextWindow = Math.min(Math.max(Number(args.contextWindow) || 0, 0), 3)
-        return retrieve(args.query, Math.min(Math.max(Number(args.limit) || 8, 1), 20), { contextWindow })
+        return retrieve(args.query, Math.min(Math.max(Number(args.limit) || 8, 1), 20), { contextWindow, host: callerHost, filterHost: args.host })
       }
       case 'list': {
         const data = loadMemory()
+        const targetHost = normalizeHostId(args.host)
         return data.entries
+          .filter((entry) => canHostSee(entry, callerHost))
+          .filter((entry) => !targetHost || normalizeHostId(entry.originHost) === targetHost)
           .filter((entry) => args.status === undefined || entry.status === args.status)
           .sort((left, right) => (right.reviewedAt || 0) - (left.reviewedAt || 0))
           .slice(0, Math.min(Math.max(Number(args.limit) || 50, 1), 200))
+          .map(entryForReader)
       }
       case 'hide':
       case 'show':
         if (typeof args.id !== 'string' || args.id.length === 0) throw new Error(args.action + ' requires id')
-        return { changed: setStatus(args.id, args.action === 'hide' ? 'background' : 'foreground') }
+        return { changed: setStatus(args.id, args.action === 'hide' ? 'background' : 'foreground', callerHost) }
       case 'pin': {
         if (typeof args.id !== 'string' || args.id.length === 0) throw new Error('pin requires id')
         const data = loadMemory()
-        const entry = data.entries.find((item) => item.id === args.id)
+        const entry = data.entries.find((item) => item.id === args.id && canChangeEntry(item, callerHost))
         if (entry === undefined) return { changed: false }
         entry.pinned = args.pinned !== false
         entry.reviewedAt = now()
@@ -1451,7 +1779,7 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       case 'forget': {
         if (typeof args.id !== 'string' || args.id.length === 0) throw new Error('forget requires id')
         const data = loadMemory()
-        const index = data.entries.findIndex((entry) => entry.id === args.id)
+        const index = data.entries.findIndex((entry) => entry.id === args.id && canChangeEntry(entry, callerHost))
         if (index < 0) return { removed: false }
         snapshotMemory()
         data.entries.splice(index, 1)
@@ -1464,16 +1792,39 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       case 'state':
         return {
           ...loadState(),
+          ...(bound ? { hosts: { [boundHost]: hostConfig(boundHost) } } : {}),
           dreaming: activeDreams.has(storeKey),
-          entries: loadMemory().entries.length,
-          episodes: loadEpisodes().length,
+          entries: loadMemory().entries.filter((entry) => canHostSee(entry, callerHost)).length,
+          episodes: loadEpisodes().filter((episode) => canHostSee(episode, callerHost)).length,
         }
       case 'config': {
-        const minutes = Number(args.idleMinutes)
-        if (!Number.isFinite(minutes) || minutes < 0) throw new Error('idleMinutes must be a non-negative number')
-        loadState().idleMinutes = minutes
+        const stateObj = loadState()
+        const targetHost = normalizeHostId(args.host)
+        const hasMinutes = args.idleMinutes !== undefined
+        if (!hasMinutes && !targetHost) throw new Error('config requires idleMinutes or host')
+        if (hasMinutes) {
+          const minutes = Number(args.idleMinutes)
+          if (!Number.isFinite(minutes) || minutes < 0) throw new Error('idleMinutes must be a non-negative number')
+          stateObj.idleMinutes = minutes
+        }
+        if (targetHost) {
+          const prev = hostConfig(targetHost)
+          const nextHostCfg = {
+            enabled: typeof args.enabled === 'boolean' ? args.enabled : prev.enabled,
+            sleepIndicator: typeof args.sleepIndicator === 'boolean' ? args.sleepIndicator : prev.sleepIndicator,
+            sharing: SHARING_MODES.includes(args.sharing) ? args.sharing : prev.sharing,
+          }
+          stateObj.hosts[targetHost] = nextHostCfg
+          persistState()
+          return {
+            idleMinutes: stateObj.idleMinutes,
+            host: targetHost,
+            hostConfig: nextHostCfg,
+            ...(nextHostCfg.enabled === false ? { uninstallCommand: `somnia uninstall ${targetHost}` } : {}),
+          }
+        }
         persistState()
-        return { idleMinutes: minutes }
+        return { idleMinutes: stateObj.idleMinutes }
       }
       case 'pause':
       case 'resume':
@@ -1482,8 +1833,9 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
         return exportAll()
       case 'source': {
         if (typeof args.id !== 'string' || args.id.length === 0) throw new Error('source requires id')
-        const entry = loadMemory().entries.find((item) => item.id === args.id)
-        if (entry === undefined) return { found: false }
+        const found = loadMemory().entries.find((item) => item.id === args.id && canHostSee(item, callerHost))
+        if (found === undefined) return { found: false }
+        const entry = entryForReader(found)
         return {
           found: true,
           id: entry.id,
@@ -1496,23 +1848,34 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
       }
       case 'edit': {
         if (typeof args.id !== 'string' || args.id.length === 0) throw new Error('edit requires id')
-        const entry = loadMemory().entries.find((item) => item.id === args.id)
+        const entry = loadMemory().entries.find((item) => item.id === args.id && canChangeEntry(item, callerHost))
         if (entry === undefined) return { changed: false }
-        if (entry.pinned) throw new Error('pinned entries cannot be edited by the tool')
+        const localVisibilityChange = !bound && !callerHost && ['shared', 'host-only'].includes(args.visibility)
+          && args.text === undefined && args.scope === undefined && args.cues === undefined
+        if (entry.pinned && !localVisibilityChange) throw new Error('pinned entries cannot be edited by the tool')
         if (typeof args.text === 'string' && args.text.trim().length >= 2) {
           entry.history.push({ at: now(), op: 'EDIT', text: entry.text, scope: entry.scope })
           entry.text = normalizeText(redactSecrets(args.text)).slice(0, 300)
         }
         if (args.scope !== undefined && args.scope !== null && typeof args.scope === 'object') {
-          const object = normalizeText(redactSecrets(args.scope.object))
-          if (object.length > 0) {
-            const situation = normalizeText(redactSecrets(args.scope.situation))
-            const excludes = normalizeText(redactSecrets(args.scope.excludes))
-            entry.scope = { object, situation, ...(excludes.length > 0 ? { excludes } : {}) }
-          }
+          const proposedScope = sanitizeMemory(args.scope)
+          const scope = bound ? boundScope(proposedScope) : normalizeScope(proposedScope)
+          if (scope !== undefined) entry.scope = scope
         }
         if (Array.isArray(args.cues)) {
           entry.cues = normalizeCues(args.cues.map((c) => redactSecrets(String(c))))
+        }
+        if (bound || args.visibility === 'host-only') {
+          entry.visibility = 'host-only'
+          delete entry.sharedByUser
+          if (!entry.originHost && callerHost) entry.originHost = callerHost
+        } else if (!callerHost && args.visibility === 'shared') {
+          entry.visibility = 'shared'
+          entry.sharedByUser = true
+        }
+        if (!bound && !callerHost && args.host !== undefined) {
+          const updatedHost = normalizeHostId(args.host)
+          if (updatedHost) entry.originHost = updatedHost
         }
         entry.reviewedAt = now()
         persistMemory()
@@ -1535,8 +1898,10 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
   function setIdleMinutes(minutes) {
     const value = Number(minutes)
     if (Number.isFinite(value) && value >= 0) {
-      loadState().idleMinutes = value
-      persistState()
+      withStoreWrite(() => {
+        loadState().idleMinutes = value
+        persistState()
+      })
     }
   }
 
@@ -1552,9 +1917,15 @@ export function createSomnia({ dir = path.join(os.homedir(), '.dsh', 'memory'), 
     action,
     setIdleMinutes,
     setState,
+    hostConfig,
+    isHostEnabled,
+    canHostSee,
     state: () => loadState(),
-    memory: () => loadMemory(),
-    episodes: () => loadEpisodes(),
+    memory: () => {
+      const data = loadMemory()
+      return bound ? { entries: data.entries.filter((entry) => canHostSee(entry, boundHost)).map(entryForReader) } : data
+    },
+    episodes: () => loadEpisodes().filter((episode) => canHostSee(episode, boundHost)),
     sections: SECTIONS,
     kindOfSection: KIND_OF_SECTION,
   }

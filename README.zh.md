@@ -1,16 +1,70 @@
 # Somnia
 
-Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。新任务可以打断后台整理，用户也可以查看报告、从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
-
-[**下载 DeepSeek Harness 插件（ZIP）**](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip) · [安装说明](docs/install-dsh.md#中文安装) · [English](README.md)
-
-解压后保留 `dsh-memory` 文件夹，在 DeepSeek Harness 的 **插件** 页面选择安装本地插件包，选中该文件夹即可。开发适配器可下载[源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip)。
+Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。用户可以查看整理报告，也可以从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
 
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="DeepSeek Harness 和通用 Somnia 睡眠指示器动画" width="640" />
 
 *用合成数据制作的离线演示。上方是 DeepSeek Harness 版，下方是通用 Somnia 版。*
 
-[离线指示器示例](examples/sleep-indicator.html#zh) · [发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)
+[English](README.md)
+
+## 下载与首次运行
+
+如果你使用 DeepSeek Harness，请[下载 v1.2.0 稳定版插件包](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip)。解压后，在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹。参见[稳定版发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)和 [DSH 安装指南](docs/install-dsh.md)。
+
+### 试用 v1.3.0 多客户端预览版
+
+将随附的预览版 ZIP 解压到单独目录。Windows 可在解压目录中打开 PowerShell，macOS 和 Linux 可打开终端并切换到解压目录。运行 `node --version`，确认 Node.js 版本为 22 或更高。下面的命令适用于这三个平台。
+
+1. 运行离线示例，查看 Somnia 如何保留长期偏好、把临时指令限定在当次任务，并附上原文出处。示例使用合成对话和预设模型响应。
+
+   ```sh
+   node examples/quickstart.mjs
+   ```
+
+2. 查看 Somnia 检测到哪些客户端，再预览本次安装会修改哪些客户端配置文件。下面用 Codex 举例。
+
+   ```sh
+   node bin/somnia.mjs doctor
+   node bin/somnia.mjs install --host codex --dry-run
+   ```
+
+3. 安装到该客户端。重新打开客户端，确认 MCP 工具列表里出现 Somnia 的 `memory` 工具。
+
+   ```sh
+   node bin/somnia.mjs install --host codex
+   ```
+
+4. 打开本地梦境手账，查看记忆、出处和快照，也可以逐条选择是否共享记忆。
+
+   ```sh
+   node bin/somnia.mjs ui --lang zh-CN
+   ```
+
+如需在 Claude Code 或 Codex 中自动采集符合条件的用户输入，并在提交提示词时补充相关记忆，请在安装预览和正式安装命令中都加上 `--hooks`。Codex 还需要在客户端里审核并信任这些钩子。要移除 Codex 接入并保留本地记忆文件，可运行 `node bin/somnia.mjs uninstall --host codex`。
+
+在预览和安装命令中加入 `--workspace "<绝对路径>"` 可把 MCP 绑定到指定项目。钩子按客户端报告的工作区保存，因此全局 MCP 不会读取这些项目条目。梦境手账里的 **共享这条** 会让同一工作区的其他客户端读取这条摘要，**停止共享** 可以撤回。也可在本地命令行使用 `share <id>` 和 `unshare <id>`。
+
+预览版保留原有记忆文件。未记录归属客户端的旧条目可以在本地手账查看，客户端只能读取你审核后明确共享的条目。日常使用可继续装稳定版 DSH 插件，预览版建议用独立记忆目录试用。
+
+也可以用随包附带的启动脚本，通过菜单选择一个安装目标。Windows 在 PowerShell 中运行 `.\install-windows.cmd`，macOS 运行 `bash install-macos.command`，Linux 运行 `bash install.sh`。如需先查看配置路径，请运行上面的 `--dry-run` 命令。一个安装目标可能涵盖多个已安装的客户端，例如 Gemini CLI 与 Antigravity，具体以预览列出的配置文件为准。
+
+### 各客户端支持的功能
+
+新增接入仍处于预览阶段。配置和适配器使用本地测试数据验证。下表第三方客户端的实际启用、自动采集、上下文注入和界面效果尚未完成端到端验证。
+
+| 客户端 | 预览版接入方式 | 睡眠提示 |
+| --- | --- | --- |
+| **DeepSeek Harness**（`dsh`） | 本地插件提供采集、召回和空闲整理。在 Harness 插件管理器中启用。 | 现有 Harness 适配器在对话末尾显示鲸尾和文字流光。 |
+| **Claude Code**（`claude`） | 本地 MCP。可选钩子可采集符合条件的用户输入并补充适用记忆。Claude Desktop 注册本地 MCP 工具。 | 预览版不安装客户端内的 Clawd 动画。 |
+| **Codex**（`codex`） | 本地 MCP。可选钩子经信任后可采集符合条件的用户输入并补充适用记忆。 | CLI 状态栏需要在支持该功能的 Codex 版本中单独选择 Somnia。安装器不启用此功能。 |
+| **Gemini CLI / Google Antigravity**（`gemini`） | 本地 MCP。 | 预览版不启用这些客户端的钩子或终端动画。 |
+| **Cursor / Windsurf**（`cursor` / `windsurf`） | 本地 MCP。 | 不安装客户端动效。 |
+| **Gemini、Claude、ChatGPT 和 DeepSeek 网页版** | 单独[加载 Chrome / Edge 解压扩展](packages/web-sleep/README.md#浏览器睡眠提示)。 | 根据网页可见状态显示空闲动效，独立于记忆和整理状态。 |
+
+本地 MCP 提供 `memory` 工具，用于保存、搜索和检查记忆。MCP 安装默认使用本地模式，不连接远程模型，也不会在后台自动调用模型。记忆默认仅原客户端可见，可在梦境手账中逐条开启或关闭共享。项目记忆仍要求工作区匹配。其他客户端只能取得已共享的记忆条目，原始对话证据保留在原客户端。
+
+[离线睡眠指示器示例](examples/sleep-indicator.html#zh)
 
 ## DeepSeek API 试跑存档（LoCoMo）
 
@@ -47,19 +101,9 @@ Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片
 3. **做梦自测门控与新鲜度防毒（Dream Rehearsal & Freshness）**：落盘前执行本地 `Pre-Dream vs. Post-Dream` 合成探针自测（`rehearseConsolidation`，借鉴 Google Research `SLEEP` `arXiv:2606.03979` 与 Anthropic `Dreams`），自动把原文关键锚点补种进 `cues`，并拦截无变更依据却抹掉数字/日期/命令细节的劣化 `UPDATE`；动态条目超 24 小时自动标注 `[verified YYYY-MM-DD]`。
 4. **归档与跨工具规则同步** — 保留可恢复的轮换快照和可编辑的 `MEMORY.md` 镜像。在项目目录中主动运行 `node bin/somnia.mjs sync-rules --scope 项目名 --out AGENTS.md`，可把指定项目的规则同步到 `AGENTS.md` 或 `CLAUDE.md`。
 
-整理在后台运行。新任务可以中断整理，未处理的情节可留到下次尝试。
+DeepSeek Harness 适配器可以在后台整理记忆，并在新任务开始时中断整理。未处理的对话片段可留到下次尝试。
 
-## 30 秒上手
-
-在仓库或解压后的源码目录中，用 Node.js 22 或更新版本运行：
-
-```bash
-node examples/quickstart.mjs
-```
-
-示例会把「审稿时用深色模式」保留为前台偏好，把「这次发布演示用浅色模式」记为仅适用于该演示的后台笔记，并显示原文出处。示例使用合成对话和预设模型响应，无需 API 密钥或安装 DeepSeek Harness。
-
-## 快速开始（DSH）
+## DeepSeek Harness 适配器
 
 在 DSH 的「插件」页面安装 `packages/dsh-memory` 目录后，确认插件包及其 `memory` 插件已启用。若插件管理提示需要重启，请重启 DSH。数据保存在 `~/.dsh/memory/`：
 
@@ -103,7 +147,7 @@ node bin/somnia.mjs report
 node bin/somnia.mjs sync-rules --scope 项目名 --out AGENTS.md
 ```
 
-CLI 读的是同一个存储，所以不开 DSH 也能查梦报告、隐藏条目、回滚快照。
+将 CLI 指向适配器使用的存储目录，即可查梦报告、隐藏条目或回滚快照。
 `npm test` 离线运行核心测试、DSH 宿主模拟测试、推送防护测试和记忆流程集成测试。
 
 ## 开发和发版验证
@@ -112,8 +156,7 @@ CLI 读的是同一个存储，所以不开 DSH 也能查梦报告、隐藏条�
 
 使用 Node.js 22 或更高版本。在代码仓库内配置 `git config core.hooksPath .githooks`，
 可在提交时检查暂存区，在推送时检查整个待推送的提交范围。新增或变更的媒体及其他
-二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证两个
-软件包的实际归档。GitHub 验证流程需要手动触发，流程仅做验证。
+二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证全部五个发布包（`@somnia/core`、`dsh-plugin-sleep-memory`、`@somnia/mcp`、`claude-plugin-sleep-memory`、`gemini-plugin-sleep-memory`）的实际归档与入口加载。GitHub 验证流程需要手动触发，流程仅做验证。
 
 DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份核心文件副本
 （`core.js`、`consolidate.js`、`file-memory.js`）。以 `packages/core/src` 为准：
@@ -125,13 +168,11 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 ## 其他 Agent
 
-Somnia 拆成两层：**`@somnia/core`**（只依赖 Node，不依赖 DSH）和 **DSH 适配层**。核心只需要一个存储目录和一个 `generate()`；缓冲、显著性、重写提示词、下调、快照、注入、12 个工具动作都在核心里。
+**`@somnia/core`** 是独立于客户端的记忆引擎，需要一个存储目录和一个 `generate()` 函数。**`@somnia/mcp`** 为兼容的本地客户端提供记忆工具。DeepSeek Harness 适配器将记忆引擎接入 Harness 的生命周期和界面。
 
-移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现，约 200 行接线。
+移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现。
 
-## 状态
-
-已提供独立的 `@somnia/core` 包、DeepSeek Harness 适配层和对话尾部睡眠指示器。自动化测试和打包检查在 Windows 与 Ubuntu 上通过，GitHub 工作流还提供可手动运行的 macOS 测试任务。
+## 验证范围
 
 现有评估覆盖召回、出处校验和恢复等行为，长期对话中的实际收益仍需要更多验证。
 
