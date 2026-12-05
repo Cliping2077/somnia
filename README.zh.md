@@ -2,11 +2,15 @@
 
 Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。新任务可以打断后台整理，用户也可以查看报告、从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
 
+[**下载 DeepSeek Harness 插件（ZIP）**](https://github.com/Cliping2077/somnia/releases/download/v1.2.0/somnia-dsh-v1.2.0.zip) · [安装说明](docs/install-dsh.md#中文安装) · [English](README.md)
+
+解压后保留 `dsh-memory` 文件夹，在 DeepSeek Harness 的 **插件** 页面选择安装本地插件包，选中该文件夹即可。开发适配器可下载[源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip)。
+
 <img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="DeepSeek Harness 和通用 Somnia 睡眠指示器动画" width="640" />
 
 *用合成数据制作的离线演示。上方是 DeepSeek Harness 版，下方是通用 Somnia 版。*
 
-[下载 v1.2.0 源码 ZIP](https://github.com/Cliping2077/somnia/archive/refs/tags/v1.2.0.zip) · [安装到 DeepSeek Harness](docs/install-dsh.md) · [离线指示器示例](examples/sleep-indicator.html#zh) · [最新发布](https://github.com/Cliping2077/somnia/releases/latest) · [English](README.md)
+[离线指示器示例](examples/sleep-indicator.html#zh) · [发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)
 
 ## DeepSeek API 试跑存档（LoCoMo）
 
