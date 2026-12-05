@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Compare Somnia's sleep indicators and memory integrations by client.">
+<title>Somnia sleep indicators</title>
+<style>
+:root {
+  --dsw-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --dsh-content-font-size: 14px;
+  --dsw-static-deepseek-500: rgb(65 118 230);
+  --dsw-static-blue-950: rgb(23 37 84);
+  --dsw-alias-label-deep-diving: color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950));
+  --dsw-alias-label-deep-diving-shimmer: color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950));
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #293447;
+  font-family: var(--dsw-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+main { width: min(860px, calc(100% - 48px)); margin: 32px auto; }
+header { padding-bottom: 16px; border-bottom: 1px solid #e8ebf1; }
+h1 { margin: 0 0 14px; font-size: 24px; font-weight: 650; }
+.controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 16px; }
+.controls label { display: grid; gap: 5px; font-size: 13px; }
+.controls select, .controls a {
+  color: #293447; background: #fff; border: 1px solid #bac5d7; border-radius: 5px;
+  font: inherit; font-size: 14px; padding: 8px 10px;
+}
+.controls a { text-decoration: none; }
+.controls :focus-visible { outline: 2px solid #4176e6; outline-offset: 3px; }
+section { padding: 23px 0; }
+section + section { border-top: 1px solid #e8ebf1; }
+h2 { margin: 0 0 7px; color: #596477; font-weight: 600; font-size: 16px; line-height: 24px; }
+.sample { width: fit-content; max-width: 100%; zoom: 2; }
+.note { margin: 9px 0 0; color: #596477; font-size: 14px; }
+.terminal {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: fit-content; max-width: 100%;
+  min-height: 28px; padding: 7px 12px; border: 1px solid #e8ebf1; border-radius: 6px;
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.dot { color: #64748b; animation: breathe 3.2s ease-in-out infinite; }
+.night { color: #8850aa; }
+.spark { color: #4176e6; }
+@keyframes breathe { 50% { opacity: .45; } }
+.generic_moon { position: relative; }
+.generic_moon::before { content: ""; position: absolute; inset: 1px 1px 3px 3px; border-radius: 50%; box-shadow: -2px 2px 0 1px currentColor; }
+
+.mem_sleep{display:flex;align-items:center;gap:6px;height:28px;
+  font-size:calc(var(--dsh-content-font-size,14px) - 2px);
+  line-height:22px;color:var(--dsw-alias-label-deep-diving,#4C8DFF);
+  font-variant-numeric:tabular-nums;
+  --dsw-alias-label-shimmer:var(--dsw-alias-label-deep-diving-shimmer,#DCEBFF);
+  user-select:none;white-space:nowrap}
+.mem_sleep .mem_whale{width:14px;height:14px;flex:none;overflow:visible;
+  transform-origin:35% 75%;animation:memWag 3.4s ease-in-out infinite}
+.mem_shimmer{position:relative;display:inline-grid;width:max-content;max-width:100%;
+  min-width:0;vertical-align:top;color:inherit}
+.mem_shimmer_content{display:flex;align-items:center;min-width:0}
+.mem_shimmer_text{color:inherit}
+.mem_shimmer_text[data-shimmer-text]:after{content:attr(data-shimmer-text)}
+.mem_shimmer_decoration{position:absolute;inset:0;overflow:clip;pointer-events:none;user-select:none}
+.mem_shimmer_sweep{position:absolute;inset:0;overflow:hidden;
+  color:var(--dsw-alias-label-shimmer);
+  mask-image:linear-gradient(105deg,transparent 0%,black 40% 60%,transparent 100%);
+  -webkit-mask-image:linear-gradient(105deg,transparent 0%,black 40% 60%,transparent 100%);
+  transform:translate(-100%);
+  animation:memShimmerSweep 1.5s steps(48,end) .3s infinite}
+.mem_shimmer_highlight{width:100%;height:100%;transform:translate(100%);
+  animation:memShimmerHighlight 1.5s steps(48,end) .3s infinite}
+.mem_zzz{position:relative;width:20px;height:14px;flex:none;margin-left:-2px;align-self:center;overflow:visible}
+.mem_zzz i{position:absolute;left:0;font-style:italic;font-weight:600;line-height:1;
+  color:var(--dsw-alias-label-deep-diving,#4C8DFF);
+  animation:memRise 2.4s ease-in-out infinite;will-change:transform,opacity}
+.mem_zzz i:nth-child(1){font-size:6px;left:0;bottom:0;animation-delay:0s}
+.mem_zzz i:nth-child(2){font-size:6px;left:5px;bottom:3px;animation-delay:.3s}
+.mem_zzz i:nth-child(3){font-size:7px;left:10px;bottom:6px;animation-delay:.6s}
+@keyframes memWag{0%,100%{transform:rotate(0) translateY(0)}
+  50%{transform:rotate(-6deg) translateY(-1px)}}
+@keyframes memShimmerSweep{0%{transform:translate(-100%)}66.6667%,to{transform:translate(100%)}}
+@keyframes memShimmerHighlight{0%{transform:translate(100%)}66.6667%,to{transform:translate(-100%)}}
+@keyframes memRise{
+  0%{opacity:0;transform:translate(0,0)}
+  25%{opacity:1}
+  70%{opacity:.9}
+  100%{opacity:0;transform:translate(3px,-3px)}}
+@media(prefers-reduced-motion:reduce){
+  .mem_sleep .mem_whale,.mem_zzz i,.dot{animation:none}
+  .mem_shimmer_decoration{display:none}}
+@media (max-width: 540px) {
+  main { width: calc(100% - 32px); }
+  .sample { zoom: 1; }
+}
+</style>
+</head>
+<body>
+<main aria-label="Somnia sleep indicator variants">
+  <header>
+    <h1 data-title>Somnia sleep indicators</h1>
+    <div class="controls">
+      <label><span data-client-label>Client</span>
+        <select id="client">
+          <option value="all" data-all>Compare all</option>
+          <option value="deepseek">DeepSeek Harness</option>
+          <option value="universal">Universal</option>
+          <option value="codex">Codex CLI</option>
+          <option value="claude">Claude Code</option>
+          <option value="antigravity">Antigravity CLI</option>
+          <optgroup id="mcp-clients" label="MCP memory clients">
+            <option value="mcp">Other MCP clients</option>
+            <option value="claude-desktop">Claude Desktop</option>
+            <option value="gemini">Gemini CLI</option>
+            <option value="cursor">Cursor</option>
+            <option value="windsurf">Windsurf</option>
+          </optgroup>
+        </select>
+      </label>
+      <a id="language" href="#zh" lang="zh-CN">简体中文</a>
+      <a data-install href="https://github.com/Cliping2077/somnia">Get Somnia</a>
+    </div>
+  </header>
+  <section data-variant="deepseek" aria-labelledby="deepseek-heading">
+    <h2 id="deepseek-heading">DeepSeek Harness</h2>
+    <div class="sample">
+      <div class="mem_sleep" role="status">
+        <!-- Whale-tail path copyright (c) 2026 DeepSeek. MIT attribution in docs/adoption/memory.md. -->
+        <svg class="mem_whale" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1.2" />
+        </svg>
+        <span class="mem_shimmer">
+          <span class="mem_shimmer_content">
+            <span class="mem_shimmer_text" data-visible-status>DeepSeek is sleeping · 42 minutes</span>
+          </span>
+          <span class="mem_shimmer_decoration" aria-hidden="true" inert>
+            <span class="mem_shimmer_sweep">
+              <span class="mem_shimmer_content mem_shimmer_highlight">
+                <span class="mem_shimmer_text" data-shimmer-text="DeepSeek is sleeping · 42 minutes"></span>
+              </span>
+            </span>
+          </span>
+        </span>
+        <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+      </div>
+    </div>
+  </section>
+  <section data-variant="universal" aria-labelledby="universal-heading">
+    <h2 id="universal-heading">Universal</h2>
+    <div class="sample">
+      <div class="mem_sleep" role="status">
+        <span class="mem_whale generic_moon" aria-hidden="true"></span>
+        <span class="mem_shimmer">
+          <span class="mem_shimmer_content">
+            <span class="mem_shimmer_text" data-visible-status>Somnia is sleeping · 42 minutes</span>
+          </span>
+          <span class="mem_shimmer_decoration" aria-hidden="true" inert>
+            <span class="mem_shimmer_sweep">
+              <span class="mem_shimmer_content mem_shimmer_highlight">
+                <span class="mem_shimmer_text" data-shimmer-text="Somnia is sleeping · 42 minutes"></span>
+              </span>
+            </span>
+          </span>
+        </span>
+        <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+      </div>
+    </div>
+  </section>
+  <section data-variant="codex" aria-labelledby="codex-heading">
+    <h2 id="codex-heading">Codex CLI</h2>
+    <div class="terminal"><span class="dot" aria-hidden="true">●</span> <span data-visible-status>Codex is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
+    <p class="note" data-note>Preview of the optional CLI status provider.</p>
+  </section>
+  <section data-variant="claude" aria-labelledby="claude-heading">
+    <h2 id="claude-heading">Claude Code</h2>
+    <div class="terminal"><span class="night" aria-hidden="true">◢◣✦▛█▜</span> <span data-visible-status>Claude is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
+    <p class="note" data-note>Preview of the optional terminal status command.</p>
+  </section>
+  <section data-variant="antigravity" aria-labelledby="antigravity-heading">
+    <h2 id="antigravity-heading">Antigravity CLI</h2>
+    <div class="terminal"><span class="spark" aria-hidden="true">✦</span> <span data-visible-status>Gemini is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
+    <p class="note" data-note>Preview of the optional Antigravity terminal status command.</p>
+  </section>
+  <section data-variant="mcp" aria-labelledby="mcp-heading">
+    <h2 id="mcp-heading">Other MCP clients</h2>
+    <div class="terminal"><code>memory</code><span data-visible-status>Local MCP tool</span></div>
+    <p class="note" data-note>Gemini CLI, Claude Desktop, Cursor and Windsurf use the memory tool. For a visual-only browser overlay, see Universal.</p>
+  </section>
+</main>
+<script>
+  const copy = {
+    en: {
+      lang: 'en',
+      title: 'Somnia sleep indicators',
+      description: 'Compare live samples of Somnia’s sleep indicators and memory tools by client.',
+      mainLabel: 'Somnia sleep indicator variants',
+      clientLabel: 'Client', all: 'Compare all', language: '简体中文', nextLang: 'zh', install: 'Get Somnia',
+      mcpGroup: 'MCP memory clients', mcpNote: 'Uses the memory tool through a local MCP connection.',
+      deepseek: { heading: 'DeepSeek Harness', status: 'DeepSeek is sleeping · 42 minutes' },
+      universal: { heading: 'Universal', status: 'Somnia is sleeping · 42 minutes' },
+      codex: { heading: 'Codex CLI', status: 'Codex is sleeping · 42 minutes', note: 'Preview of the optional CLI status provider.' },
+      claude: { heading: 'Claude Code', status: 'Claude is sleeping · 42 minutes', note: 'Preview of the optional terminal status command.' },
+      antigravity: { heading: 'Antigravity CLI', status: 'Gemini is sleeping · 42 minutes', note: 'Preview of the optional Antigravity terminal status command.' },
+      mcp: { heading: 'Other MCP clients', status: 'Local MCP tool', note: 'Gemini CLI, Claude Desktop, Cursor and Windsurf use the memory tool. For a visual-only browser overlay, see Universal.' },
+    },
+    zh: {
+      lang: 'zh-CN',
+      title: 'Somnia 睡眠指示器',
+      description: '按客户端切换，比较 Somnia 的睡眠动效和记忆工具。',
+      mainLabel: 'Somnia 睡眠指示器示例',
+      clientLabel: '客户端', all: '对比全部', language: 'English', nextLang: 'en', install: '安装 Somnia',
+      mcpGroup: 'MCP 记忆客户端', mcpNote: '通过本地 MCP 连接使用记忆工具。',
+      deepseek: { heading: 'DeepSeek Harness 版', status: 'deepseek 正在睡眠，已睡 42 分钟' },
+      universal: { heading: '通用版', status: 'Somnia 正在睡眠，已睡 42 分钟' },
+      codex: { heading: 'Codex CLI', status: 'Codex 正在睡眠，已睡 42 分钟', note: '可选 CLI 状态栏效果预览。' },
+      claude: { heading: 'Claude Code', status: 'Claude 正在睡眠，已睡 42 分钟', note: '可选终端状态栏命令效果预览。' },
+      antigravity: { heading: 'Antigravity CLI', status: 'Gemini 正在睡眠，已睡 42 分钟', note: '可选 Antigravity 终端状态栏命令效果预览。' },
+      mcp: { heading: '其他 MCP 客户端', status: '本地 MCP 记忆工具', note: 'Gemini CLI、Claude Desktop、Cursor 和 Windsurf 可用记忆工具。浏览器仅显示睡眠动效，见通用版。' },
+    },
+  }
+
+  const main = document.querySelector('main')
+  const client = document.getElementById('client')
+  const language = document.getElementById('language')
+  const variants = [...main.querySelectorAll('[data-variant]')]
+  const mcpClients = document.getElementById('mcp-clients')
+  const clients = new Set([...client.options].map((option) => option.value))
+  const individualMcp = new Map([...mcpClients.querySelectorAll('option')].slice(1).map((option) => [option.value, option.textContent]))
+  function updatePreview() {
+    const [lang, selection] = location.hash.slice(1).split(':')
+    const locale = lang === 'zh' ? copy.zh : copy.en
+    const selected = clients.has(selection) ? selection : 'all'
+    client.value = selected
+    document.documentElement.lang = locale.lang
+    document.title = locale.title
+    document.querySelector('meta[name="description"]').content = locale.description
+    main.setAttribute('aria-label', locale.mainLabel)
+    main.querySelector('[data-title]').textContent = locale.title
+    main.querySelector('[data-client-label]').textContent = locale.clientLabel
+    main.querySelector('[data-all]').textContent = locale.all
+    main.querySelector('[data-install]').textContent = locale.install
+    mcpClients.label = locale.mcpGroup
+    client.querySelector('option[value="universal"]').textContent = locale.universal.heading
+    client.querySelector('option[value="mcp"]').textContent = locale.mcp.heading
+    language.textContent = locale.language
+    language.lang = locale.nextLang === 'zh' ? 'zh-CN' : 'en'
+    language.href = '#' + locale.nextLang + ':' + selected
+
+    const shown = individualMcp.has(selected) ? 'mcp' : selected
+    for (const variant of variants) {
+      const key = variant.dataset.variant
+      const text = locale[key]
+      const individual = key === 'mcp' && individualMcp.get(selected)
+      variant.hidden = selected !== 'all' && key !== shown
+      variant.querySelector('h2').textContent = individual || text.heading
+      variant.querySelector('[data-visible-status]').textContent = text.status
+      const shimmer = variant.querySelector('[data-shimmer-text]')
+      if (shimmer) shimmer.dataset.shimmerText = text.status
+      const note = variant.querySelector('[data-note]')
+      if (note) note.textContent = individual ? locale.mcpNote : text.note
+    }
+  }
+
+  client.addEventListener('change', () => {
+    location.hash = (document.documentElement.lang === 'zh-CN' ? 'zh' : 'en') + ':' + client.value
+  })
+  updatePreview()
+  window.addEventListener('hashchange', updatePreview)
+</script>
+</body>
+</html>

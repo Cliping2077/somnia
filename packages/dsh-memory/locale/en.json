@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Sleep-stage memory (Somnia)",
-    "description": "Adds the `memory` tool (save, recall, search, list, edit, source, snapshots, restore) backed by an auditable local store, consolidating idle sessions via surprise gating and rehearsal verification."
-  }
-}

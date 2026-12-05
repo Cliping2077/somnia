@@ -1,4 +1,0 @@
-# Bundle layer for dsh-plugin-sleep-memory.
-- insert:
-    - id: memory
-      name: 'dsh-plugin-sleep-memory'
