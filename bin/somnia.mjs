@@ -9,7 +9,8 @@ import { createSomnia, resolveSomniaDir } from '../packages/core/src/somnia.js'
 import { detectHosts, installHosts, uninstallHosts } from '../lib/installer.js'
 import { startUiServer } from '../lib/ui-server.js'
 import { createMcpServer, serveStdio } from '../packages/mcp/index.js'
-import { setupClient } from '../lib/setup.js'
+import { createEnvGenerator, describeEnvProvider } from '../packages/mcp/llm.js'
+import { privacyNotice, setupClient } from '../lib/setup.js'
 import { migrateLegacyDsh } from '../lib/legacy-dsh-migration.js'
 
 const argv = process.argv.slice(2)
@@ -33,7 +34,7 @@ Usage:
   somnia uninstall --host <host> | --all
   somnia doctor
   somnia migrate-dsh [--apply|--rollback] [--source <path>] [--destination <path>]
-  somnia ui [--port 0] [--no-open] [--lang en|zh-CN]
+  somnia ui [--port 0] [--no-open] [--lang en|zh-CN] [--provider env]
   somnia mcp [--host <name>] [--dir <path>] [--workspace <path>]
   somnia state | report | snapshots | restore <name>
   somnia list [--status foreground|background] [--host <host>]
@@ -73,6 +74,7 @@ try {
         const res = await setupClient({ ask: (label) => prompt.question(label), locale: option('--lang'), somniaDir: dir })
         for (const item of res?.installed || []) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
         if (res?.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+        if (res?.installed?.length) for (const line of privacyNotice(res.installed.map((item) => item.host), option('--lang'))) console.log(line)
       } finally {
         prompt.close()
       }
@@ -118,6 +120,7 @@ try {
       if (!res.installed.length) throw new Error('No client was installed / 未安装任何客户端。')
       for (const item of res.installed) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
       if (res.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      for (const line of privacyNotice(res.installed.map((item) => item.host), option('--lang'))) console.log(line)
       break
     }
     case 'uninstall': {
@@ -133,6 +136,7 @@ try {
       }
       for (const file of res.preserved || []) console.log('Preserved / 已保留 → ' + JSON.stringify(file))
       if (res.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+      for (const line of privacyNotice(res.installed.map((item) => item.host), option('--lang'))) console.log(line)
       console.log('Memory store preserved on disk at: ' + res.somniaDir)
       break
     }
@@ -151,8 +155,16 @@ try {
     case 'ui': {
       const port = Number(option('--port', '0')) || 0
       const openBrowser = !hasFlag('--no-open')
-      const { url } = await startUiServer({ dir, port, openBrowser, locale: option('--lang') })
+      // A model is used only when the user asks for it, exactly as with `somnia mcp --provider env`.
+      const provider = option('--provider')
+      if (provider && provider !== 'env') throw new Error('Use --provider env to explicitly enable a configured model provider.')
+      const generate = provider === 'env' ? createEnvGenerator() : undefined
+      if (provider === 'env' && !generate) throw new Error('--provider env needs an API key in the environment (SOMNIA_API_KEY, DEEPSEEK_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY or GEMINI_API_KEY).')
+      const { url } = await startUiServer({ dir, port, openBrowser, locale: option('--lang'), generate, providerLabel: describeEnvProvider() || undefined })
       console.log(`Somnia Dream Journal running locally at ${url}\nPress Ctrl+C to close.`)
+      console.log(generate
+        ? `Privacy notice: Consolidate will send selected conversation excerpts and existing memories, for every connected client, to ${describeEnvProvider()}.`
+        : 'No model provider is enabled: Consolidate only tidies existing memories and sends nothing anywhere. Add --provider env to use a configured provider.')
       break
     }
     case 'state':

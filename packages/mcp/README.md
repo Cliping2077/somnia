@@ -2,7 +2,7 @@
 
 [简体中文](#本地-mcp)
 
-A local stdio MCP server for saving, searching, and reviewing Somnia memories.
+Long-term memory for AI coding agents, as a local stdio MCP server for saving, searching, and reviewing memories. "Sleep" in the name refers to consolidating while the agent is idle; Somnia is not a sleep-health app. By default it sends nothing to any model or server.
 
 ## Claude Code plugin
 

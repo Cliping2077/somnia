@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createMcpServer, serveStdio } from './index.js'
 import { resolveSomniaDir } from './core.js'
+import { describeEnvProvider } from './llm.js'
 
 const argv = process.argv.slice(2)
 if (argv.includes('--version') || argv.includes('-v')) {
@@ -27,6 +28,16 @@ const provider = opt('--provider')
 if (argv.includes('--provider') && provider !== 'env') {
   console.error('Use --provider env to explicitly enable a configured model provider.')
   process.exit(1)
+}
+// Stdout carries the protocol, so notices go to stderr.
+if (provider === 'env') {
+  const target = describeEnvProvider()
+  console.error(target
+    ? `Somnia privacy notice: consolidation will send selected conversation excerpts and existing memories to ${target}.`
+    : 'Somnia: --provider env is set but no API key was found, so nothing will be sent to a model.')
+}
+if (argv.includes('--sampling')) {
+  console.error("Somnia privacy notice: consolidation will send selected conversation excerpts and existing memories to your client's own model (MCP sampling).")
 }
 const server = createMcpServer({
   dir, host,

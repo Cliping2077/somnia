@@ -86,3 +86,18 @@ export function createEnvGenerator(env = process.env, fetchImpl = globalThis.fet
     return { text: '', usage: null }
   }
 }
+
+/**
+ * Where a configured provider sends excerpts, for notices shown before any data leaves the machine.
+ * Returns null when no provider key is present.
+ */
+export function describeEnvProvider(env = process.env) {
+  const deepseekKey = env.SOMNIA_API_KEY || env.DEEPSEEK_API_KEY
+  if (deepseekKey || env.OPENAI_API_KEY) {
+    const baseUrl = env.SOMNIA_BASE_URL || (deepseekKey ? 'https://api.deepseek.com/v1' : 'https://api.openai.com/v1')
+    try { return new URL(baseUrl).host } catch { return baseUrl }
+  }
+  if (env.ANTHROPIC_API_KEY) return 'api.anthropic.com'
+  if (env.GEMINI_API_KEY) return 'generativelanguage.googleapis.com'
+  return null
+}

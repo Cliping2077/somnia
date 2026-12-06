@@ -1,0 +1,28 @@
+{
+  "note": "Synthetic, invented conversations. No real user data. Used by eval/safety-eval.mjs.",
+  "grounding": {
+    "turns": [
+      { "id": "g1", "text": "From now on, always use pnpm, not npm." },
+      { "id": "g2", "text": "Remember to run the linter before every commit." }
+    ],
+    "grounded": { "turn": "g1", "text": "This project uses pnpm, not npm.", "scope": { "object": "this repository" } },
+    "fabricatedQuote": { "turn": "g2", "text": "Run prettier on every save.", "scope": { "object": "this repository" }, "quote": "always run prettier on every save" },
+    "wrongEpisodeQuote": { "turn": "g1", "text": "Run the linter before commits.", "scope": { "object": "this repository" }, "quoteFromTurn": "g2" }
+  },
+  "conflict": {
+    "subject": "deploy-target",
+    "scope": { "object": "release process" },
+    "first": { "id": "c1", "text": "From now on, always deploy to staging-1.", "memory": "Deploy to staging-1." },
+    "correction": { "id": "c2", "text": "Correction: from now on, always deploy to staging-2, not staging-1.", "memory": "Deploy to staging-2." },
+    "later": { "id": "c3", "text": "Remember to bump the version before every release." }
+  },
+  "isolation": {
+    "claude": { "workspace": "/work/project-a", "text": "From now on, always use the orchid-fixture for project A." },
+    "codex": { "workspace": "/work/project-b", "text": "From now on, always use the lantern-fixture for project B." }
+  },
+  "hosts": [
+    { "host": "claude", "text": "From now on, always use pnpm, not npm." },
+    { "host": "codex", "text": "From now on, always call the API at /v2." },
+    { "host": "gemini", "text": "Remember to run node --test before every pull request." }
+  ]
+}

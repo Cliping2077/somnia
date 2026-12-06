@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+### English
+
+- Dream Journal: consolidating from the journal (or any local run with a model) now processes every client's episodes and keeps each memory's origin client, writes one report for the whole run, and takes one snapshot per run. Snapshots with unchanged contents are not repeated.
+- Dream Journal: memories show their scope; you can select several memories and pin, unpin, make private, share, or remove them at once (removal asks first and saves one snapshot). The report is formatted and translated, snapshots show local time and memory count, the sleep previews are translated and use the configured idle time, and section names are translated in the Chinese page.
+- Privacy: installs print where data goes, the MCP server prints a notice on stderr when a model is enabled, and the journal states at the top whether a model provider is set. `somnia ui --provider env` is opt-in, like `somnia mcp --provider env`.
+- README: one recommended install command and a first-5-minutes path, a privacy and data-flow section, a plain explanation of the word "sleep", and a tested-and-known-limitations section. `npm run eval` runs reproducible checks on synthetic conversations.
+
+### 简体中文
+
+- 梦境手账：从手账（或任何带模型的本地整理）发起整理时，会处理所有客户端的对话片段并保留每条记忆的来源客户端，整次整理只写一份报告、只存一个快照；内容没变的快照不再重复保存。
+- 梦境手账：记忆卡片显示适用范围；可多选后一次性置顶、取消置顶、设为私有、共享或删除（删除前会确认并先存一个快照）。报告有了排版并支持中文，快照显示本地时间和记忆条数，睡眠预览已翻译并使用设置的空闲时间，中文页面里的分类名也已翻译。
+- 隐私：安装时会说明数据去向，开启模型时 MCP 服务会在 stderr 提示，手账顶部会写明是否设置了模型。`somnia ui --provider env` 和 `somnia mcp --provider env` 一样，需要主动开启。
+- README：给出一条推荐安装命令和“最初 5 分钟”路径，新增隐私与数据流向、对“睡眠”一词的直白解释，以及已测试内容与已知局限。`npm run eval` 在合成对话上运行可复现的检查。
+
 ## v1.3.0
 
 [Stable v1.2.0 for DeepSeek Harness](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0) · [Preview first run](README.md#download-and-first-run) · [预览版首次运行](README.zh.md#下载与首次运行)

@@ -1,7 +1,7 @@
 <!-- mcp-name: io.github.Cliping2077/somnia -->
 # Somnia
 
-Somnia is an open-source sleep-stage memory system for AI agents. After 10 minutes of idle time, it consolidates selected conversation excerpts into scoped, quote-verified memories and displays a subtle native sleep indicator right inside your host's thinking slot—waking with Instant Wake when you type again.
+Somnia is long-term memory for AI coding agents such as Claude Code, Codex, and Gemini CLI. It keeps memories in a folder on your computer, ties each consolidated memory to a quote from the conversation it came from, and lets you review, share, or remove them in a local journal. "Sleep" is only a name: it means consolidating memories while the agent is idle (10 minutes by default). Somnia is not a sleep-health app. While the agent is idle, supported clients show a small sleeping indicator in their own interface, and typing wakes it at once.
 
 [简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)**
 
@@ -9,13 +9,23 @@ Somnia is an open-source sleep-stage memory system for AI agents. After 10 minut
 
 ## Quick Start
 
-Requires Node.js 22+. Run the interactive installer to detect local clients, preview changes, and install:
+Requires Node.js 22+. One command detects the AI clients on your computer, lists the files it would change, and asks before it installs anything:
 
 ```sh
 npx github:Cliping2077/somnia install
 ```
 
-Or install directly for a specific client (`claude`, `codex`, `gemini`, `dsh`, `cursor`, `windsurf`):
+### First 5 minutes
+
+1. **Install.** Run the command above, choose your client, read the file list, and confirm. Then restart the client.
+2. **Use it.** Work as usual. Ask your agent to remember something, for example "remember that this project uses pnpm, not npm", and later ask what it remembers about the project. The agent reads and writes memories through Somnia's `memory` tool.
+3. **Look at it.** Run `npx github:Cliping2077/somnia ui` to open the Dream Journal on your computer. It shows each memory with its scope and, for consolidated memories, the quote it came from. You can pin, share with other clients, or remove memories, select several at once, and restore earlier snapshots.
+4. **Know what leaves your computer.** By default nothing does, except with DeepSeek Harness, which uses the model you picked there. Consolidating idle conversations automatically needs a model that you turn on yourself. See [Privacy and data flow](#privacy-and-data-flow).
+
+<details>
+<summary><strong>Other install options</strong> (one client, plugin marketplaces, MCP config, ZIP downloads)</summary>
+
+Install directly for a specific client (`claude`, `codex`, `gemini`, `dsh`, `cursor`, `windsurf`):
 
 ```sh
 npx github:Cliping2077/somnia install --host claude --hooks
@@ -37,7 +47,17 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 
 - **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
 - **Offline multi-client ZIP**: [Download `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
-- **Dream Journal Web UI**: Inspect consolidated memories, source quotes, snapshots, and per-memory cross-client sharing (`npx github:Cliping2077/somnia ui`).
+- **Dream Journal Web UI**: `npx github:Cliping2077/somnia ui` (add `--lang zh-CN` for Chinese).
+
+</details>
+
+## Privacy and data flow
+
+- Memories, episodes, snapshots, and reports are plain files under `~/.somnia/memory` (or the folder you pass with `--dir`). Somnia has no server of its own.
+- By default no model is called, so nothing is sent anywhere. The installer prints this notice, the MCP server prints one on stderr when a model is enabled, and the Dream Journal shows which case applies at the top of the page.
+- **A model is used only if you turn one on.** `--provider env` (for `somnia mcp` and `somnia ui`) sends selected conversation excerpts and your existing memories to the provider behind the API key in your environment (`SOMNIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`). `--sampling` asks your MCP client's own model instead.
+- **DeepSeek Harness is different.** Its adapter consolidates with the model you selected in Harness. If that is a remote provider, selected excerpts and memory entries are sent to it.
+- Common secrets, emails, and card numbers are redacted before anything is stored, but the filter is best-effort. Treat the store and its archives as sensitive.
 
 ### Legacy v1.2 DeepSeek Harness Migration
 
@@ -197,9 +217,7 @@ its own copy of the core files (`core.js`, `consolidate.js`, `file-memory.js`).
 
 ## Why "sleep"?
 
-The name comes from an analogy with replay and consolidation during sleep.
-In Somnia, a dream is a background round of selecting episodes, applying
-memory updates, and writing a report you can review.
+Somnia is long-term memory for AI coding agents. "Sleep" refers to consolidating while the agent is idle, by analogy with replay and consolidation during sleep. It is not a sleep-health app. In Somnia, a dream is a background round of selecting episodes, applying memory updates, and writing a report you can review.
 
 ## Other agents
 
@@ -238,6 +256,24 @@ The evaluation scripts measure behaviors such as retrieval, source validation
 and restoration. Long-running conversations and the effect of memory on final
 answers still need broader evaluation.
 
+
+## What has been tested, and known limitations
+
+**Tested**
+
+- `npm test` runs the offline suite: the core engine, the host adapters, the installer, the Dream Journal server, and publication safety.
+- `npm run eval` runs reproducible checks on bundled synthetic conversations ([`eval/fixtures/synthetic-conversations.json`](eval/fixtures/synthetic-conversations.json)). A scripted stand-in plays the model, including deliberately wrong answers, so the checks cover Somnia's own safeguards: quote verification, conflict handling, isolation between clients and workspaces, and a local consolidation keeping each memory's origin client. It prints PASS or FAIL per check and exits with an error if one fails. It does not call a real model or measure answer quality.
+- The LoCoMo pilot and evidence-retrieval runs above are archived explorations with the caveats stated there.
+
+**Known limitations**
+
+- The pilot data is small (12 questions), and its consolidation prompt included examples that overlap the benchmark questions, so prompt leakage is possible. It cannot support claims that Somnia answers more accurately than another approach.
+- Answer quality over long projects and long conversations has not been validated.
+- Conflict handling is checked on scripted cases. How real models handle contradictory or ambiguous statements has not been validated.
+- A wrong memory can be carried into later sessions, and into other clients if you share it. Quotes, scopes, the journal, host isolation, and snapshots help you catch and undo this, but their effectiveness at scale has not been validated.
+- A verified quote shows that the words appear in the conversation. It does not show that the memory's interpretation of them is right.
+- Redaction is pattern-based and can miss unusual secrets.
+- What gets remembered depends on the model you choose for consolidation.
 
 ## License & Ownership
 

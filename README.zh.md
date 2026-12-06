@@ -1,6 +1,6 @@
 # Somnia
 
-Somnia 是给 AI Agent 用的开源睡眠期长期记忆系统。闲置 10 分钟后自动在各客户端原生思考位安静入睡，把对话片段去噪整理成带原文出处、按生态位分舱隔离的长期记忆；一敲键盘即刻秒醒（Instant Wake）让位，支持从《梦境手账》随时查看出处、控制跨端共享或回滚快照。
+Somnia 是给 Claude Code、Codex、Gemini CLI 等 AI 编程助手用的长期记忆。记忆保存在你电脑上的文件夹里，每条整理后的记忆都附着它来源的那句对话原文，你可以在本地的《梦境手账》里查看、共享或删除。“睡眠”只是名字：指助手空闲时（默认 10 分钟）对记忆做整理，Somnia 不是睡眠健康类应用。助手空闲时，支持的客户端会在自己的界面里显示一个小小的睡眠标记，一敲键盘就立刻醒来。
 
 [English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)**
 
@@ -8,11 +8,21 @@ Somnia 是给 AI Agent 用的开源睡眠期长期记忆系统。闲置 10 分�
 
 ## 一键安装
 
-需要 Node.js 22+。一行命令自动嗅探本机已安装的客户端，预览配置改动并确认安装：
+需要 Node.js 22+。一行命令会自动检测本机的 AI 客户端，列出将要改动的文件，确认后才安装：
 
 ```sh
 npx github:Cliping2077/somnia install
 ```
+
+### 最初 5 分钟
+
+1. **安装。** 运行上面的命令，选择你的客户端，看一眼文件清单并确认，然后重启客户端。
+2. **使用。** 照常工作。让助手记一件事，比如“记住这个项目用 pnpm，不用 npm”，之后再问它记得这个项目的什么。助手通过 Somnia 的 `memory` 工具读写记忆。
+3. **查看。** 运行 `npx github:Cliping2077/somnia ui --lang zh-CN` 打开《梦境手账》。每条记忆都显示适用范围，整理出来的记忆还显示原话出处。可以置顶、共享给其他客户端或删除，也能一次选多条批量操作，还能恢复旧快照。
+4. **了解哪些数据会离开电脑。** 默认什么都不会，DeepSeek Harness 除外（它用你在那里选的模型）。自动整理空闲对话需要你自己开启一个模型，详见[隐私与数据流向](#隐私与数据流向)。
+
+<details>
+<summary><strong>其他安装方式</strong>（单个客户端、插件市场、MCP 配置、ZIP 下载）</summary>
 
 也可直接指定单个目标客户端安装（`claude`、`codex`、`gemini`、`dsh`、`cursor`、`windsurf`）：
 
@@ -36,7 +46,17 @@ Claude Code 插件市场：
 
 - **DeepSeek Harness 专用插件包**：[直接下载 `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)，解压后在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹启用（参见 [DSH 安装指南](docs/install-dsh.md)）。
 - **离线多客户端安装包**：[下载 `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)（内含 Windows `install-windows.cmd`、macOS `install-macos.command`、Linux `install.sh` 双击脚本及 Chrome/Edge 网页扩展 `packages/web-sleep`）。
-- **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN` 查看记忆、核对原文引证、逐条开启/撤回跨端共享或恢复快照。
+- **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN`。
+
+</details>
+
+## 隐私与数据流向
+
+- 记忆、对话片段、快照和报告都是 `~/.somnia/memory`（或你用 `--dir` 指定的文件夹）下的普通文件。Somnia 自己没有服务器。
+- 默认不调用任何模型，所以不会向任何地方发送数据。安装器会打印这条说明；开启模型时，MCP 服务会在 stderr 打印提示；《梦境手账》页面顶部会写明当前属于哪种情况。
+- **只有你主动开启，才会用模型。** `--provider env`（用于 `somnia mcp` 和 `somnia ui`）会把选中的对话片段和现有记忆发送给你环境变量里 API 密钥对应的服务商（`SOMNIA_API_KEY`、`DEEPSEEK_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY` 或 `GEMINI_API_KEY`）。`--sampling` 则改为请求你所用 MCP 客户端自己的模型。
+- **DeepSeek Harness 不一样。** 它的适配器用你在 Harness 里选定的模型整理记忆。如果那是远程服务商，选中的片段和记忆条目会发送给它。
+- 常见的密钥、邮箱和银行卡号在存储前会被遮盖，但这个过滤是尽力而为。请把存储目录及归档当作敏感数据。
 
 ### 旧版 v1.2 记忆库迁移
 
@@ -145,7 +165,7 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 ## 为什么叫“睡眠”？
 
-名字借用了睡眠中的回放和巩固。Somnia 的一次「梦」是指在后台挑选情节、应用记忆更新，并写出一份可以查看的报告。
+Somnia 是给 AI 编程助手用的长期记忆。“睡眠”指助手空闲时对记忆做整理，名字借用了睡眠中的回放和巩固，它不是睡眠健康类应用。Somnia 的一次「梦」是指在后台挑选情节、应用记忆更新，并写出一份可以查看的报告。
 
 ## 其他 Agent
 
@@ -153,9 +173,23 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现。
 
-## 验证范围
+## 验证范围与已知局限
 
-现有评估覆盖召回、出处校验和恢复等行为，长期对话中的实际收益仍需要更多验证。
+**已测试的内容**
+
+- `npm test` 离线运行完整测试：核心引擎、各客户端适配器、安装器、《梦境手账》服务和推送安全检查。
+- `npm run eval` 在随仓库提供的合成对话（[`eval/fixtures/synthetic-conversations.json`](eval/fixtures/synthetic-conversations.json)）上运行可复现的检查。脚本里用一个预设的“模型替身”，其中故意包含错误答案，所以检查的是 Somnia 自己的防线：原话核验、冲突处理、客户端与工作区之间的隔离，以及本地整理时每条记忆保留来源客户端。每项检查输出 PASS 或 FAIL，任何一项失败就以错误退出。它不调用真实模型，也不衡量回答质量。
+- 上文的 LoCoMo 试跑和证据检索只是存档的探索，局限已在原处说明。
+
+**已知局限**
+
+- 试跑数据很少（12 道题），而且整理提示里的示例与评测题有重叠，可能存在提示泄漏，所以不能据此说 Somnia 比别的方案回答得更准。
+- 长期项目、长对话里的回答质量还没有验证。
+- 冲突处理只在预设场景里检查过，真实模型面对相互矛盾或含糊的说法时表现如何还没有验证。
+- 错误的记忆可能被带进之后的会话，共享后还会带进其他客户端。原话、适用范围、《梦境手账》、客户端隔离和快照能帮你发现并撤销，但大规模下是否有效还没有验证。
+- 原话核验只能证明这些话确实出现在对话里，不能证明记忆对它的理解是对的。
+- 遮盖是按模式匹配的，可能漏掉不常见的密钥。
+- 记住什么取决于你为整理选择的模型。
 
 
 ## 开源协议与所有权保护

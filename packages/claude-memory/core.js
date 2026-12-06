@@ -664,6 +664,46 @@ function readJson(file, fallback) {
  * @param {(req:{system:string,user:string,maxTokens?:number,signal:AbortSignal}) => Promise<string|object>} options.generate
  * @param {() => number} [options.now]
  */
+const statLines = (part) => [
+  `- Engine: ${part.engine}`,
+  `- Max episode surprise: ${part.maxSurprise}`,
+  `- Episodes in buffer: ${part.buffer}`,
+  `- New episodes since last dream: ${part.fresh}`,
+  `- Salient episodes: ${part.salient}`,
+  `- Replayed older: ${part.replayed}`,
+  `- Pending eligible episodes: ${part.pending}`,
+  `- Entries: ${part.before} -> ${part.after}`,
+  ...(part.rehearsal ? [`- Dream rehearsal: ${part.rehearsal.passed}/${part.rehearsal.probes} probes passed, ${part.rehearsal.cueEnriched} cue-seeded, ${part.rehearsal.reverted} destructive update(s) reverted`] : []),
+  `- Hypotheses: ${part.hypothesisCount}`,
+  `- Tokens: ${part.usage ? `${part.usage.inputTokens ?? part.usage.prompt_tokens ?? '?'} in / ${part.usage.outputTokens ?? part.usage.completion_tokens ?? '?'} out` : 'n/a'}`,
+  `- Cost estimate (CNY, flash off-peak): ${part.costCny === null ? 'n/a' : part.costCny}`,
+]
+
+/**
+ * Markdown body of a consolidation report. One part is a single pass; several parts are one run over
+ * every client, which gets run-wide totals first and then one section per client batch.
+ */
+export function reportLines(parts, { reason = 'manual', totalBefore, totalAfter, all = parts } = {}) {
+  const listOf = (items) => items.length === 0 ? ['- none'] : items.map((item) => `- ${item}`)
+  const tail = (list) => ['', '## Kept', ...listOf(list.flatMap((part) => part.kept)),
+    '', '## Background', ...listOf(list.flatMap((part) => part.background)),
+    '', '## Hypotheses', ...listOf(list.flatMap((part) => part.hypotheses))]
+  if (parts.length === 1 && totalBefore === undefined) {
+    const [part] = parts
+    return [`- Reason: ${part.reason}`, ...(part.client ? [`- Client: ${part.client}`] : []), ...statLines(part), ...tail(parts)]
+  }
+  const sum = (key) => parts.reduce((total, part) => total + (Number(part[key]) || 0), 0)
+  return [
+    `- Reason: ${reason}`,
+    '- Scope: all clients',
+    `- Batches: ${parts.length}`,
+    `- Episodes processed: ${sum('salient')}`,
+    `- Entries: ${totalBefore} -> ${totalAfter}`,
+    ...parts.flatMap((part) => ['', `## Batch: ${part.client || 'unassigned'}`, ...statLines(part).filter((line) => !/^- (Tokens|Cost estimate)/.test(line) || part.usage)]),
+    ...tail(all),
+  ]
+}
+
 export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.now, embed, access } = {}) {
   // Only the trusted adapter assigns this identity. Tool arguments never carry authority.
   const bound = access !== undefined
@@ -673,7 +713,12 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     throw new Error('bound access scope must be a non-empty workspace identifier')
   }
   const workspaceLabel = access?.scope
-  const workspaceScope = workspaceLabel === undefined ? undefined : createHash('sha256').update(workspaceLabel).digest('hex')
+  // Local administration can address an existing workspace by the hash already stored on its records.
+  const workspaceHash = access?.scopeHash
+  if (workspaceHash !== undefined && (workspaceLabel !== undefined || !/^[0-9a-f]{64}$/.test(workspaceHash))) {
+    throw new Error('bound access scopeHash must be a sha256 hex digest and cannot be combined with scope')
+  }
+  const workspaceScope = workspaceLabel === undefined ? workspaceHash : createHash('sha256').update(workspaceLabel).digest('hex')
   const queueKey = bound ? createHash('sha256').update(JSON.stringify([boundHost, workspaceScope])).digest('hex') : null
   const storeKey = path.resolve(dir)
   const paths = {
@@ -1001,11 +1046,17 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
 
   function snapshotMemory() {
     try {
+      const current = JSON.stringify(loadMemory(), null, 2)
       fs.mkdirSync(paths.snapshots, { recursive: true })
+      const known = fs.readdirSync(paths.snapshots).filter((file) => file.endsWith('.json')).sort()
+      // An unchanged store is already covered by the latest snapshot.
+      if (known.length > 0) {
+        try { if (fs.readFileSync(path.join(paths.snapshots, known[known.length - 1]), 'utf8') === current) return } catch (error) { /* compare is best effort */ }
+      }
       const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-')
       const dateFile = path.join(paths.snapshots, `${stamp}.json`)
       const file = fs.existsSync(dateFile) ? path.join(paths.snapshots, `${stamp}-${randomUUID()}.json`) : dateFile
-      atomicWrite(file, JSON.stringify(loadMemory(), null, 2))
+      atomicWrite(file, current)
       const files = fs.readdirSync(paths.snapshots).filter((file) => file.endsWith('.json')).sort()
       for (const file of files.slice(0, Math.max(0, files.length - SNAPSHOT_KEEP))) {
         try { fs.unlinkSync(path.join(paths.snapshots, file)) } catch (error) { /* best effort */ }
@@ -1258,7 +1309,12 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     return true
   }
 
-  async function dream(reason = 'manual') {
+  /**
+   * One consolidation pass over one partition: the unowned records for a local runner, or one host and
+   * workspace for a bound adapter. `run.collect` receives the report data instead of writing the report,
+   * and `run.skipSnapshot` lets a caller that already took one snapshot cover several partitions.
+   */
+  async function dreamBatch(reason = 'manual', run = {}) {
     if (bound && (reason === 'wash' || !isHostEnabled(boundHost))) return { skipped: true }
     if (activeDreams.has(storeKey)) return { skipped: true }
     let state = loadState()
@@ -1416,7 +1472,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
         writeJournal({ phase: 'downscale', reason, startedAt, engine })
         const finalEntries = engine === 'fallback' ? partitionEntries : downscale(next, startedAt)
         const costCny = estimateCostCny(usage)
-        if (engine === 'model' || engine === 'fallback') snapshotMemory()
+        if ((engine === 'model' || engine === 'fallback') && run.skipSnapshot !== true) snapshotMemory()
         const beforeCount = partitionEntries.length
         memory.entries = originalEntries.filter((entry) => !inDreamPartition(entry)).concat(finalEntries)
         const advances = engine !== 'fallback' && (engine === 'model' || engine === 'gated' || newEpisodes.length === 0)
@@ -1440,34 +1496,17 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
         persistState()
         const backlogRemaining = eligible.length - (advances ? newEpisodes.length : 0)
 
-        writeReport(startedAt, [
-          `- Reason: ${reason}`,
-          `- Engine: ${engine}`,
-          `- Max episode surprise: ${maxSurprise}`,
-          `- Episodes in buffer: ${allEpisodes.length}`,
-          `- New episodes since last dream: ${pending.length}`,
-          `- Salient episodes: ${salient.length}`,
-          `- Replayed older: ${replayed.length}`,
-          `- Pending eligible episodes: ${backlogRemaining}`,
-          `- Entries: ${beforeCount} -> ${finalEntries.length}`,
-          ...(rehearsal ? [`- Dream rehearsal: ${rehearsal.passed}/${rehearsal.probes} probes passed, ${rehearsal.cueEnriched} cue-seeded, ${rehearsal.reverted} destructive update(s) reverted`] : []),
-          `- Hypotheses: ${hypotheses.length}`,
-          `- Tokens: ${usage ? `${usage.inputTokens ?? usage.prompt_tokens ?? '?'} in / ${usage.outputTokens ?? usage.completion_tokens ?? '?'} out` : 'n/a'}`,
-          `- Cost estimate (CNY, flash off-peak): ${costCny === null ? 'n/a' : costCny}`,
-          '',
-          '## Kept',
-          ...(finalEntries.filter((entry) => entry.status === 'foreground').length === 0
-            ? ['- none']
-            : finalEntries.filter((entry) => entry.status === 'foreground').map((entry) => `- [${entry.section}] ${entry.text}`)),
-          '',
-          '## Background',
-          ...(finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').length === 0
-            ? ['- none']
-            : finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').map((entry) => `- [${entry.section}] ${entry.text}`)),
-          '',
-          '## Hypotheses',
-          ...(hypotheses.length === 0 ? ['- none'] : hypotheses.map((entry) => `- ${entry.text}`)),
-        ])
+        const report = {
+          reason, client: bound ? boundHost : undefined, engine, maxSurprise,
+          buffer: allEpisodes.length, fresh: pending.length, salient: salient.length, replayed: replayed.length,
+          pending: backlogRemaining, before: beforeCount, after: finalEntries.length, rehearsal,
+          hypothesisCount: hypotheses.length, usage, costCny,
+          kept: finalEntries.filter((entry) => entry.status === 'foreground').map((entry) => `[${entry.section}] ${entry.text}`),
+          background: finalEntries.filter((entry) => entry.status === 'background' && entry.section !== 'hypotheses').map((entry) => `[${entry.section}] ${entry.text}`),
+          hypotheses: hypotheses.map((entry) => entry.text),
+        }
+        if (Array.isArray(run.collect)) run.collect.push(report)
+        else writeReport(startedAt, reportLines([report]))
         writeJournal({ phase: 'done', reason, startedAt, finishedAt: now(), engine, maxSurprise, backlogRemaining, rehearsal, episodes: salient.length, entries: finalEntries.length, hypotheses: hypotheses.length, usage, costCny })
         return { engine, unusable, maxSurprise, backlogRemaining, rehearsal, entries: finalEntries.length, hypotheses: hypotheses.length, episodes: salient.length, usage, costCny }
       })
@@ -1486,6 +1525,92 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
         activeDreams.delete(storeKey)
       }
     }
+  }
+
+  const activeRuns = new Set()
+
+  /**
+   * Consolidate. A bound adapter handles its own host and workspace. A local runner with a model handles
+   * every client in turn, so each memory keeps its origin host, then the unowned records, and writes one
+   * report for the whole run.
+   */
+  async function dream(reason = 'manual', run = {}) {
+    if (bound || typeof generate !== 'function' || reason === 'wash') return dreamBatch(reason, run)
+    const groups = new Map()
+    for (const episode of loadEpisodes()) {
+      const host = normalizeHostId(episode.host || episode.originHost)
+      if (host) groups.set(`${host}:${episode.workspaceScope || ''}`, { host, scopeHash: episode.workspaceScope })
+    }
+    if (groups.size === 0) return dreamBatch(reason, run)
+    if (activeRuns.has(storeKey) || activeDreams.has(storeKey)) return { skipped: true }
+    const state = loadState()
+    if (state.paused || (reason === 'idle' && state.idleMinutes === 0)) return { skipped: true }
+    activeRuns.add(storeKey)
+    const startedAt = now()
+    try {
+      const totalBefore = loadMemory().entries.length
+      // One restore point for the whole run; an empty store has nothing to restore.
+      if (totalBefore > 0) snapshotMemory()
+      const parts = []
+      const results = []
+      const batchRun = { collect: parts, skipSnapshot: true }
+      for (const { host, scopeHash } of groups.values()) {
+        const child = createSomnia({ dir, now, generate, embed, access: { host, ...(scopeHash ? { scopeHash } : {}) } })
+        const result = await child.dream(reason, batchRun)
+        results.push(result)
+        if (result.interrupted) break
+      }
+      if (!results.some((result) => result.interrupted)) results.push(await dreamBatch(reason, batchRun))
+      const ran = results.filter((result) => !result.skipped && !result.interrupted && !result.error)
+      if (ran.length === 0) return results.find((result) => result.error || result.interrupted) || { skipped: true }
+      // Batches that had nothing to do are left out of the report.
+      const worked = parts.filter((part) => part.salient > 0 || part.before !== part.after)
+      withStoreWrite(() => writeReport(startedAt, reportLines(worked, { reason, totalBefore, totalAfter: loadMemory().entries.length, all: parts })))
+      return {
+        engine: ran.some((result) => result.engine === 'model') ? 'model' : ran[ran.length - 1].engine,
+        unusable: ran.some((result) => result.unusable),
+        maxSurprise: Math.max(...ran.map((result) => result.maxSurprise ?? 0)),
+        backlogRemaining: ran.reduce((total, result) => total + (result.backlogRemaining || 0), 0),
+        entries: loadMemory().entries.length,
+        hypotheses: ran.reduce((total, result) => total + (result.hypotheses || 0), 0),
+        episodes: ran.reduce((total, result) => total + (result.episodes || 0), 0),
+        batches: worked.length,
+        failed: results.filter((result) => result.error).length,
+      }
+    } finally {
+      activeRuns.delete(storeKey)
+    }
+  }
+
+  const BATCH_OPS = ['forget', 'pin', 'unpin', 'share', 'private']
+  const BATCH_MAX = 200
+
+  /** Local administration only: apply one change to several entries in a single store write. */
+  function batchEntries(args) {
+    if (!BATCH_OPS.includes(args.op)) throw new Error('batch op must be one of ' + BATCH_OPS.join(', '))
+    if (!Array.isArray(args.ids) || args.ids.length === 0 || args.ids.length > BATCH_MAX
+      || args.ids.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 100)) {
+      throw new Error(`batch requires 1 to ${BATCH_MAX} entry ids`)
+    }
+    const ids = [...new Set(args.ids)]
+    const data = loadMemory()
+    const found = data.entries.filter((entry) => ids.includes(entry.id))
+    const missing = ids.filter((id) => !found.some((entry) => entry.id === id))
+    if (found.length === 0) return { changed: 0, missing }
+    if (args.op === 'forget') {
+      snapshotMemory()
+      data.entries = data.entries.filter((entry) => !found.includes(entry))
+    } else {
+      const at = now()
+      for (const entry of found) {
+        if (args.op === 'pin' || args.op === 'unpin') entry.pinned = args.op === 'pin'
+        else if (args.op === 'share') { entry.visibility = 'shared'; entry.sharedByUser = true }
+        else { entry.visibility = 'host-only'; delete entry.sharedByUser }
+        entry.reviewedAt = at
+      }
+    }
+    persistMemory()
+    return { changed: found.length, missing }
   }
 
   function saveEntry(args, callOpts = {}) {
@@ -1767,7 +1892,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
   function dispatchAction(args, callOpts) {
     const callerHost = boundHost || normalizeHostId(callOpts.host)
     if (bound) {
-      if (['config', 'pause', 'resume', 'export', 'wash', 'snapshots', 'restore'].includes(args.action)) {
+      if (['config', 'pause', 'resume', 'export', 'wash', 'snapshots', 'restore', 'batch'].includes(args.action)) {
         throw new Error(args.action + ' requires local administration')
       }
       if (args.action !== 'state' && !isHostEnabled(boundHost)) throw new Error('Somnia memory is disabled for this host')
@@ -1818,9 +1943,10 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
         persistMemory()
         return { removed: true }
       }
+      case 'batch': return batchEntries(args)
       case 'dream':
       case 'wash':
-        return dream(args.action)
+        return dream(args.action === 'dream' ? 'manual' : args.action)
       case 'state':
         return {
           ...loadState(),
