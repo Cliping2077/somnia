@@ -1444,7 +1444,7 @@ html, body {
     const r = 0.45 + srnd() * 2.05
     const ang = srnd() * Math.PI * 2
     const y = (srnd() - 0.5) * 0.08
-    const speed = 0.024 / (0.55 + Math.pow(r, 0.78))
+    const speed = 0.0135
     const pick = srnd()
     const rgb = pick < 0.45 ? '224, 208, 252' : (pick < 0.8 ? '186, 224, 250' : '248, 218, 236')
     return { r, ang, y, speed, rgb, alpha: 0.24 + srnd() * 0.24 }
@@ -1504,19 +1504,19 @@ html, body {
   // ============================================================================
   // Central 3D Gossamer Galactic Disk + 25,500 Pastel Stars (WebGL)
   // ============================================================================
-  const P_PEARL_IVORY  = [0.95, 0.85, 0.93]
-  const P_MIST_BLUSH   = [0.94, 0.68, 0.85]
-  const P_SOFT_LILAC   = [0.75, 0.60, 0.97]
-  const P_DUSTY_PERI   = [0.58, 0.73, 0.98]
-  const P_ICE_AQUA     = [0.54, 0.87, 0.93]
-  const P_CHAM_STAR    = [0.98, 0.89, 0.76]
+  const P_WARM_GOLD    = [1.00, 0.90, 0.76]
+  const P_PEACH_ROSE   = [0.99, 0.76, 0.88]
+  const P_SAKURA_KNOT  = [0.99, 0.60, 0.82]
+  const P_SOFT_LILAC   = [0.77, 0.61, 1.00]
+  const P_SAPPHIRE     = [0.52, 0.76, 1.00]
+  const P_AURORA_AQUA  = [0.46, 0.92, 0.96]
 
-  const SLICE_YS = [-0.085, 0.0, 0.085]
+  const SLICE_YS = [-0.056, 0.0, 0.056]
   const DISK_EXTENT = 2.75
   const diskVerts = new Float32Array(SLICE_YS.length * 6 * 4)
   let dPtr = 0
   SLICE_YS.forEach((sy) => {
-    const w = Math.exp(-(sy * sy) / (2 * 0.078 * 0.078))
+    const w = Math.exp(-(sy * sy) / (2 * 0.052 * 0.052))
     const corners = [
       [-DISK_EXTENT, -DISK_EXTENT],
       [ DISK_EXTENT, -DISK_EXTENT],
@@ -1553,71 +1553,110 @@ html, body {
     starData[sPtr++] = alpha
   }
 
-  // 64 Soft 3D Spherical Bulge Mist Puffs (keeps edge-on 0°/180° view silky & misty during 360° flips!)
+  const GALAXY_PATTERN_OMEGA = 0.0135
+
+  // Rich 7-Branch M101 / Milky-Way Multi-Arm Architecture:
+  // 2 Major Grand Arms + 2 Asymmetric Minor Arms + 3 Outer Feathery Bifurcating Spurs!
+  // Logarithmic sweep (~0.82 turn) + rigid pattern speed -> rich, layered spiral arms that NEVER wind into mosquito coils!
+  const ARM_BRANCHES = [
+    { bAng: 0.00, w: 1.00, tMul: 1.00, rMin: 0.12, rMax: 2.52, sp: 0.185 }, // Major Arm A
+    { bAng: 3.14, w: 0.96, tMul: 1.00, rMin: 0.12, rMax: 2.48, sp: 0.185 }, // Major Arm B
+    { bAng: 1.42, w: 0.78, tMul: 1.05, rMin: 0.19, rMax: 2.38, sp: 0.215 }, // Minor Arm C (~81° asymmetric)
+    { bAng: 4.68, w: 0.76, tMul: 1.04, rMin: 0.19, rMax: 2.35, sp: 0.215 }, // Minor Arm D (~268° asymmetric)
+    { bAng: 0.66, w: 0.50, tMul: 1.12, rMin: 0.50, rMax: 2.46, sp: 0.235 }, // Outer Feathery Spur E
+    { bAng: 2.38, w: 0.48, tMul: 1.10, rMin: 0.54, rMax: 2.42, sp: 0.240 }, // Outer Feathery Spur F
+    { bAng: 3.98, w: 0.50, tMul: 1.13, rMin: 0.48, rMax: 2.46, sp: 0.235 }, // Outer Feathery Spur G
+  ]
+  const totalBranchW = ARM_BRANCHES.reduce((s, a) => s + a.w, 0)
+  let accBranchW = 0
+  const ARM_CUM_W = ARM_BRANCHES.map((a) => {
+    accBranchW += a.w / totalBranchW
+    return accBranchW
+  })
+
+  function spiralBaseTheta(rad) {
+    return 2.06 * Math.log(1.0 + Math.pow(rad / 0.32, 1.18))
+  }
+
+  // 64 Sleek Warm-Rose & Lilac Central Bulge Mist Puffs
   for (let i = 0; i < TOTAL_BULGE_MIST; i++) {
-    const r = Math.abs(sgauss()) * 0.55 + srnd() * 0.25
-    const th = srnd() * Math.PI * 2
-    const y = sgauss() * 0.14
-    const col = i % 2 === 0 ? P_PEARL_IVORY : P_SOFT_LILAC
+    const bx = sgauss() * 0.42
+    const bz = sgauss() * 0.28
+    const r = Math.hypot(bx, bz)
+    const th = Math.atan2(bz, bx)
+    const y = sgauss() * 0.082
+    const col = i % 3 === 0 ? P_WARM_GOLD : (i % 3 === 1 ? P_PEACH_ROSE : P_SOFT_LILAC)
     starData[sPtr++] = r
     starData[sPtr++] = th
     starData[sPtr++] = y
-    starData[sPtr++] = 0.018
-    starData[sPtr++] = 46.0 + srnd() * 14.0
-    starData[sPtr++] = 1.0 // kind = 1.0 -> soft volumetric bulge puff
+    starData[sPtr++] = GALAXY_PATTERN_OMEGA
+    starData[sPtr++] = 44.0 + srnd() * 14.0
+    starData[sPtr++] = 1.0
     starData[sPtr++] = col[0]
     starData[sPtr++] = col[1]
     starData[sPtr++] = col[2]
-    starData[sPtr++] = 0.022
+    starData[sPtr++] = 0.019
   }
 
   for (let i = 0; i < TOTAL_GAL_STARS - TOTAL_BULGE_MIST; i++) {
-    const isSmoothDisk = (i % 100) < 58
-    const u = srnd()
-    const r = isSmoothDisk
-      ? (0.03 + Math.pow(u, 1.22) * 2.52)
-      : (0.14 + Math.pow(u, 0.98) * 2.42)
-    const rNorm = Math.min(1, r / 2.52)
-
-    let theta
-    if (isSmoothDisk) {
-      theta = srnd() * Math.PI * 2
+    const bucket = i % 100
+    let r, theta, isCoreStar = false
+    if (bucket < 74) {
+      const pick = srnd()
+      let bIdx = 0
+      for (let k = 0; k < ARM_CUM_W.length; k++) {
+        if (pick <= ARM_CUM_W[k]) { bIdx = k; break }
+      }
+      const br = ARM_BRANCHES[bIdx]
+      const u = srnd()
+      r = br.rMin + Math.pow(u, 0.92) * (br.rMax - br.rMin)
+      const rN = Math.min(1, r / 2.52)
+      const spread = 0.30 * Math.exp(-r * 2.0) + br.sp + rN * 0.22
+      const knotWave = 0.085 * Math.sin(r * 5.2 + bIdx * 1.7)
+      theta = br.bAng + spiralBaseTheta(r) * br.tMul + knotWave + sgauss() * spread
+      r = Math.max(0.03, r + sgauss() * (0.05 + rN * 0.09))
+    } else if (bucket < 88) {
+      const bx = sgauss() * 0.32
+      const bz = sgauss() * 0.21
+      r = Math.hypot(bx, bz)
+      theta = Math.atan2(bz, bx)
+      isCoreStar = true
     } else {
-      const strand = i % 6
-      const baseAng = (strand / 6) * Math.PI * 2 + (strand % 2) * 0.14
-      const tightWind = Math.pow(rNorm, 0.84) * 5.85
-      theta = baseAng + tightWind + sgauss() * (0.24 + rNorm * 0.28)
+      r = Math.sqrt(srnd()) * (0.38 + srnd() * 2.15)
+      theta = srnd() * Math.PI * 2
     }
 
-    const ySigma = 0.088 * Math.exp(-r * 0.52) + 0.016
+    const rNorm = Math.min(1, r / 2.55)
+    // Sleek, flat ("扁扁的") galactic plane thickness!
+    const ySigma = 0.052 * Math.exp(-r * 0.62) + 0.010
     const y = sgauss() * ySigma
 
+    // Rich, layered celestial star palette:
+    // Warm Champagne-Gold & Peach-Rose Core -> Sakura-Pink H-II Knots + Wisteria + Sapphire -> Sapphire & Aurora-Cyan Outer Spurs!
     let col
-    if (rNorm < 0.22) {
-      const p = srnd()
-      col = p < 0.48 ? P_PEARL_IVORY : (p < 0.80 ? P_MIST_BLUSH : P_SOFT_LILAC)
+    const p = srnd()
+    if (rNorm < 0.20 || isCoreStar) {
+      col = p < 0.48 ? P_WARM_GOLD : (p < 0.82 ? P_PEACH_ROSE : P_SOFT_LILAC)
     } else if (rNorm < 0.58) {
-      const t = (rNorm - 0.22) / 0.36
-      const p = srnd()
-      if (p < 0.26) col = mixRGB(P_MIST_BLUSH, P_SOFT_LILAC, 0.5)
-      else if (p < 0.68) col = mixRGB(P_SOFT_LILAC, P_DUSTY_PERI, t)
-      else if (p < 0.90) col = mixRGB(P_PEARL_IVORY, P_DUSTY_PERI, 0.6)
-      else col = P_CHAM_STAR
+      const t = (rNorm - 0.20) / 0.38
+      if (p < 0.25) col = P_SAKURA_KNOT
+      else if (p < 0.56) col = mixRGB(P_SOFT_LILAC, P_SAPPHIRE, t * 0.65)
+      else if (p < 0.85) col = mixRGB(P_PEACH_ROSE, P_SAPPHIRE, 0.45 + t * 0.55)
+      else col = P_WARM_GOLD
     } else {
       const t = (rNorm - 0.58) / 0.42
-      const p = srnd()
-      if (p < 0.50) col = mixRGB(P_DUSTY_PERI, P_ICE_AQUA, t)
-      else if (p < 0.82) col = mixRGB(P_SOFT_LILAC, P_ICE_AQUA, 0.35 + t * 0.55)
-      else col = P_CHAM_STAR
+      if (p < 0.42) col = mixRGB(P_SAPPHIRE, P_AURORA_AQUA, t * 0.65)
+      else if (p < 0.76) col = P_AURORA_AQUA
+      else if (p < 0.90) col = mixRGB(P_SOFT_LILAC, P_SAKURA_KNOT, 0.35)
+      else col = P_WARM_GOLD
     }
 
-    const coreCalm = 0.34 + 0.66 * Math.min(1, Math.pow(r / 0.62, 1.05))
-    const diskFalloff = Math.exp(-rNorm * 1.18) * (1.0 - Math.pow(rNorm, 3.0) * 0.55)
+    const coreCalm = 0.28 + 0.72 * Math.min(1, Math.pow(r / 0.62, 1.12))
+    const diskFalloff = Math.exp(-rNorm * 1.12) * (1.0 - Math.pow(rNorm, 3.0) * 0.52)
     const size = 2.2 + Math.pow(srnd(), 3.4) * 7.6
     const alpha = (0.20 + 0.52 * Math.pow(srnd(), 1.35)) * coreCalm * diskFalloff
-    const speed = 0.026 / (0.52 + Math.pow(r, 0.78))
 
-    pushStar(r, theta, y, speed, size, col, alpha)
+    pushStar(r, theta, y, GALAXY_PATTERN_OMEGA, size, col, alpha)
   }
 
   const GLSL_TRANSFORM = `
@@ -1694,40 +1733,63 @@ html, body {
       if (passW < 0.004) discard;
 
       float r = sqrt(r2);
-      float omega = 0.024 / (0.55 + r * 0.72);
-      float ca = cos(-uTime * omega), sa = sin(-uTime * omega);
+      // Rigid pattern rotation (0.0135) -> multi-arm M101 spiral NEVER winds into mosquito coils!
+      float ca = cos(-uTime * 0.0135), sa = sin(-uTime * 0.0135);
       vec2 p = vec2(vXZ.x * ca - vXZ.y * sa, vXZ.x * sa + vXZ.y * ca);
       float th = atan(p.y, p.x);
       float rNorm = r / 2.62;
 
-      float n1 = noise2(p * 1.55 + vec2(3.7, 9.2));
-      float n2 = noise2(p * 3.10 - vec2(n1 * 1.1, 4.1));
-      float clouds = n1 * 0.65 + n2 * 0.35;
+      mat2 mRot = mat2(0.80, 0.60, -0.60, 0.80);
+      vec2 q1 = p * 1.35 + vec2(3.1, 7.4);
+      float fbm1 = 0.55 * noise2(q1) + 0.30 * noise2(mRot * q1 * 2.05 + vec2(1.7, 5.2)) + 0.15 * noise2(q1 * 4.10 - vec2(2.8, 4.3));
+      vec2 rp = mRot * p;
+      vec2 q2 = rp * 1.95 + vec2(-4.2, 2.9);
+      float fbm2 = 0.58 * noise2(q2) + 0.42 * noise2(q2 * 2.35 + vec2(6.1, -3.4));
+      float hiiNoise = noise2(rp * 3.4 + vec2(1.9, -5.1));
 
-      float diskEnvelope = (0.76 * exp(-r * 1.02) + 0.36 * exp(-r2 * 0.65)) * smoothstep(2.62, 0.78, r);
-      float hushedCenter = 1.0 - 0.32 * exp(-r2 * 7.5);
+      // 1:1 Phase-Locked Multi-Arm Spiral Field: 2 Major Arms + 2 Asymmetric Minor Arms + 3 Outer Feathery Spurs!
+      float armBase = 2.06 * log(1.0 + pow(r / 0.32, 1.18));
+      float angWarp = (fbm1 - 0.5) * 0.54 + (fbm2 - 0.5) * 0.32;
 
-      float spiralBroad = 0.5 + 0.5 * cos(2.0 * th - r * 5.8 + clouds * 1.3);
-      float spiralMulti = 0.5 + 0.5 * cos(3.0 * th - r * 8.4 + n2 * 1.6);
-      float ringLane    = 0.5 + 0.5 * cos(r * 9.2 - th + clouds * 1.8);
-      float dustCarve   = mix(0.70, 1.14, smoothstep(0.22, 0.78, spiralMulti * 0.6 + ringLane * 0.4));
+      float majorArms = pow(0.5 + 0.5 * cos(2.0 * (th - armBase) + angWarp), 2.8);
+      float minorC    = pow(0.5 + 0.5 * cos(th - (1.42 + armBase * 1.05) + angWarp * 1.1), 4.2) * smoothstep(0.18, 0.58, r) * 0.78;
+      float minorD    = pow(0.5 + 0.5 * cos(th - (4.68 + armBase * 1.04) + angWarp * 1.1), 4.2) * smoothstep(0.18, 0.58, r) * 0.76;
+      float outerSpur = pow(0.5 + 0.5 * cos(3.0 * (th - armBase * 1.12) - 1.95 + angWarp * 1.35), 3.6) * smoothstep(0.48, 1.25, r) * 0.52;
 
-      float structure = (0.72 + 0.28 * spiralBroad) * dustCarve * (0.82 + 0.34 * clouds);
+      float armSum    = clamp(majorArms + minorC + minorD + outerSpur, 0.0, 1.35);
+      float dustCarve = 1.0 - 0.34 * pow(0.5 + 0.5 * cos(2.0 * (th - armBase) + 0.62 + angWarp * 0.8), 5.0) * smoothstep(0.22, 0.90, r);
 
-      vec3 cHeart = vec3(0.95, 0.82, 0.90);
-      vec3 cLilac = vec3(0.71, 0.56, 0.96);
-      vec3 cRose  = vec3(0.92, 0.64, 0.84);
-      vec3 cPeri  = vec3(0.55, 0.72, 0.97);
-      vec3 cAqua  = vec3(0.52, 0.86, 0.92);
+      float armGate = smoothstep(0.11, 0.44, r);
+      float coreGlow = exp(-(p.x * p.x / 0.14 + p.y * p.y / 0.09)) * 0.82 + exp(-r2 * 3.1) * 0.46;
+      float hushedCenter = 1.0 - 0.34 * exp(-r2 * 6.8);
 
-      float colorSwirl = 0.5 + 0.5 * sin(th * 2.0 - r * 3.6 + n1 * 1.8);
-      vec3 midMix = mix(cLilac, cRose, colorSwirl * 0.62);
-      vec3 outMix = mix(cPeri, cAqua, smoothstep(0.42, 0.88, rNorm) * 0.72 + (1.0 - colorSwirl) * 0.28);
+      float cloudKnots = 0.70 + 0.62 * smoothstep(0.18, 0.82, fbm1 * 0.55 + fbm2 * 0.45);
+      float diskBase   = 0.15 + 0.96 * armSum;
+      float radialEnv  = exp(-r * 0.80) * smoothstep(2.62, 0.78, r);
 
-      vec3 col = mix(cHeart, midMix, smoothstep(0.05, 0.38, rNorm));
-      col = mix(col, outMix, smoothstep(0.35, 0.82, rNorm));
+      float structure = (coreGlow * 0.58 + diskBase * dustCarve * cloudKnots * radialEnv * armGate + 0.24 * exp(-r * 1.35) * (1.0 - armGate)) * hushedCenter;
 
-      float density = diskEnvelope * hushedCenter * structure * vSliceW * 0.285 * passW;
+      // Rich Layered Celestial Palette:
+      // Warm Champagne-Gold & Peach Core -> Wisteria-Violet + Sakura-Rose H-II Knots -> Sapphire-Blue & Aurora-Cyan Outer Arms!
+      vec3 cWarmCore = vec3(1.00, 0.88, 0.75);
+      vec3 cPeach    = vec3(0.98, 0.74, 0.86);
+      vec3 cLilac    = vec3(0.73, 0.53, 0.98);
+      vec3 cSakura   = vec3(0.98, 0.54, 0.79);
+      vec3 cSapphire = vec3(0.45, 0.70, 1.00);
+      vec3 cAqua     = vec3(0.41, 0.90, 0.94);
+
+      float hiiMask = clamp(smoothstep(0.54, 0.85, hiiNoise) * clamp(armSum, 0.0, 1.0) * smoothstep(0.18, 0.44, r) * smoothstep(2.15, 0.85, r), 0.0, 1.0);
+      float azWave  = 0.5 + 0.5 * sin(th * 2.0 - armBase * 0.7 + fbm1 * 2.4);
+
+      vec3 innerCol = mix(cWarmCore, cPeach, smoothstep(0.04, 0.28, rNorm));
+      vec3 midCol   = mix(cLilac, cSapphire, azWave * 0.48);
+      midCol        = mix(midCol, cSakura, hiiMask * 0.66);
+      vec3 outerCol = mix(cSapphire, cAqua, smoothstep(0.44, 0.92, rNorm) * 0.78 + (1.0 - azWave) * 0.22);
+
+      vec3 col = mix(innerCol, midCol, smoothstep(0.08, 0.36, rNorm));
+      col      = mix(col, outerCol, smoothstep(0.42, 0.86, rNorm));
+
+      float density = structure * vSliceW * 0.305 * passW;
       float passScale = uPassSign > 0.0 ? 0.75 : 0.96;
       float a = clamp(density * passScale, 0.0, 0.23);
 
@@ -2050,7 +2112,6 @@ html, body {
   let lastTapTime = 0
   let lastTapIdx = -1
 
-  // Idempotent open: NEVER toggles closed when both pointerup #2 and native dblclick fire on the same gesture!
   function showWhisper(idx) {
     if (idx < 0 || idx >= PLANET_ORBITS.length) return
     if (openIdx === idx) return
@@ -2062,7 +2123,6 @@ html, body {
     whisperEl.dataset.visible = 'true'
 
     const pt = orbitLocalPos(PLANET_ORBITS[idx], currentPlanetAngles[idx])
-    // Account for GALAXY_ROLL when solving front-facing yaw so selected card glides naturally near center-front!
     const cr = Math.cos(GALAXY_ROLL), sr = Math.sin(GALAXY_ROLL)
     const rx = pt.x * cr - pt.y * sr
     const desiredYaw = Math.atan2(-rx, pt.z)
@@ -2075,7 +2135,6 @@ html, body {
     playSleepTalkInterval(idx, coords[idx] ? coords[idx].x : cw * 0.5)
   }
 
-  // Alias kept for hash-route openers (#zh:claude, etc.)
   function openWhisper(idx) {
     showWhisper(idx)
   }
@@ -2110,7 +2169,6 @@ html, body {
     const now = performance.now()
     lastPillPointerAt = now
     if (openIdx === idx) {
-      // Single-tapping the already-open capsule dismisses its sleep-talk bubble (guarded against opening bounce)
       if (now - whisperOpenedAt > 360) {
         closeWhisper()
         lastTapTime = 0
@@ -2165,7 +2223,6 @@ html, body {
 
     const totalDist = Math.hypot(e.clientX - downPX, e.clientY - downPY)
     const dragThreshold = downPillIdx >= 0 ? 14 : 9
-    // Keep scene 100% still inside tap deadzone so double-tapping a floating capsule never slips!
     if (!pointerMoved) {
       if (totalDist <= dragThreshold) return
       pointerMoved = true
@@ -2220,7 +2277,6 @@ html, body {
     backCanvas.classList.remove('dragging')
   })
 
-  // Fallback empty-space dismissal (guarded by lastPillPointerAt & whisperOpenedAt so a gliding capsule never self-dismisses!)
   window.addEventListener('click', (e) => {
     const now = performance.now()
     if (!pointerMoved && openIdx >= 0 && !isInteractiveUI(e.target) && (now - lastPillPointerAt > 450) && (now - whisperOpenedAt > 450)) {
