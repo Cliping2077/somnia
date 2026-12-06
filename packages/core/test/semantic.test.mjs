@@ -169,7 +169,10 @@ test('real model: verified install and a paraphrase match', { skip: !realModel &
 test('the MCP package CLI reports and toggles the opt-in without touching the network', () => {
   const home = tmp('cli')
   const bin = fileURLToPath(new URL('../../mcp/bin.js', import.meta.url))
-  const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home }
+  // Keep the inherited environment (Windows needs SystemRoot etc.) but point home at a temp folder.
+  const env = { ...process.env, HOME: home, USERPROFILE: home }
+  delete env.SOMNIA_SEMANTIC
+  delete env.SOMNIA_MODEL_DIR
   const status = (dir) => JSON.parse(spawnSync(process.execPath, [bin, 'semantic', 'status', '--dir', dir], { env, encoding: 'utf8' }).stdout)
   const dir = path.join(home, 'store')
   assert.equal(status(dir).enabled, false)

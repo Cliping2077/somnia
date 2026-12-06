@@ -12,7 +12,7 @@ npx github:Cliping2077/somnia semantic off      # back to keyword search only
 
 If you use the npm package directly, the same commands are `npx -y @cliping2077/somnia semantic on | off | status`.
 
-Restart your MCP clients after turning it on or off. For a single process you can also set `SOMNIA_SEMANTIC=1` or `SOMNIA_SEMANTIC=0`, which overrides the saved setting.
+If your clients run Somnia with a custom `--dir`, add the same `--dir <folder>` to these commands, because the setting is saved in that memory folder. Restart your MCP clients after turning it on or off. For a single process you can also set `SOMNIA_SEMANTIC=1` or `SOMNIA_SEMANTIC=0`, which overrides the saved setting.
 
 ## What it downloads and where
 
@@ -46,7 +46,7 @@ Each excerpt and memory keeps its keyword score. When semantic recall is on, a s
 
 Somnia 默认用关键词检索（BM25）。如果问题和记忆用词不同（比如问"pottery"，记忆写的是"ceramics class"；问"car trouble"，记忆写的是"vehicle needs new brakes"），关键词检索会漏掉。语义检索会加一个很小的本地模型来补上这类匹配。**默认关闭**，不打开就什么都不变。
 
-- 打开：`npx github:Cliping2077/somnia semantic on`（首次下载约 31 MB），关闭：`semantic off`，查看：`semantic status`。只用 npm 包时也可以运行 `npx -y @cliping2077/somnia semantic on`。改完后重启 MCP 客户端。
+- 打开：`npx github:Cliping2077/somnia semantic on`（首次下载约 31 MB），关闭：`semantic off`，查看：`semantic status`。只用 npm 包时也可以运行 `npx -y @cliping2077/somnia semantic on`。如果客户端用了自定义的 `--dir`，这些命令也要加上同样的 `--dir <文件夹>`。改完后重启 MCP 客户端。
 - 模型：`minishlab/potion-base-8M`（MIT 许可），是"静态词向量"，没有神经网络运行时、没有原生模块，Somnia 仍然零依赖。下载文件固定版本并校验 SHA-256，不一致就不安装。
 - 公司网络/代理：运行 `semantic on` 时除了 `HTTPS_PROXY` 还要加 `NODE_USE_ENV_PROXY=1`（Node 22.21+ 或 24+）。下载失败时什么都不会安装，语义检索保持关闭。
 - 存放位置：`~/.somnia/models/potion-base-8M`（或 `SOMNIA_MODEL_DIR`），删掉这个文件夹即可移除。
