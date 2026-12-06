@@ -8,6 +8,13 @@ import { bm25Scores, createSomnia, normalizeText, redactSecrets } from '../packa
 
 const arms = ['recency', 'bm25', 'somnia']
 
+// Fixed LoCoMo splits. Tune only on `dev`; `heldout` is the paid QA trial; `final` is reserved for the full run.
+export const SPLITS = {
+  dev: ['conv-26', 'conv-43', 'conv-50'],
+  heldout: ['conv-41', 'conv-42', 'conv-44'],
+  final: ['conv-30', 'conv-47', 'conv-48', 'conv-49'],
+}
+
 function conversationTurns(conversation) {
   return Object.keys(conversation)
     .filter((key) => /^session_\d+$/.test(key) && Array.isArray(conversation[key]))
@@ -136,10 +143,17 @@ export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { values } = parseArgs({ options: { 'max-bytes': { type: 'string', default: '2000' }, details: { type: 'boolean' } } })
+    const { values } = parseArgs({ options: {
+      'max-bytes': { type: 'string', default: '2000' }, 'max-passages': { type: 'string', default: '10' },
+      conversations: { type: 'string' }, split: { type: 'string' }, details: { type: 'boolean' } } })
     const raw = readFileSync(new URL('./locomo10.json', import.meta.url))
-    const report = evaluateEvidence(JSON.parse(raw), { maxBytes: Number(values['max-bytes']), details: values.details })
-    console.log(JSON.stringify({ datasetSha256: createHash('sha256').update(raw).digest('hex'), ...report }, null, 2))
+    const wanted = values.split ? SPLITS[values.split] : values.conversations?.split(',').map((id) => id.trim()).filter(Boolean)
+    if (values.split && !wanted) throw new Error(`Unknown split. Use one of: ${Object.keys(SPLITS).join(', ')}`)
+    const samples = JSON.parse(raw).filter((sample) => !wanted || wanted.includes(sample.sample_id))
+    const report = evaluateEvidence(samples, {
+      maxBytes: Number(values['max-bytes']), maxPassages: Number(values['max-passages']), details: values.details })
+    console.log(JSON.stringify({ datasetSha256: createHash('sha256').update(raw).digest('hex'),
+      ...(wanted ? { selection: wanted } : {}), ...report }, null, 2))
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

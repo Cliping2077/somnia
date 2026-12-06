@@ -14,7 +14,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { OPS_SYSTEM, applyOps, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, rehearseConsolidation, scopeLine } from './consolidate.js'
+export { referenceDateOf, resolveRelativeTimes, whenLine } from './consolidate.js'
+import { OPS_SYSTEM, applyOps, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, referenceDateOf, rehearseConsolidation, resolveRelativeTimes, scopeLine, whenLine } from './consolidate.js'
 
 export { isPersonalNiche, normalizeHostId, normalizeVisibility }
 
@@ -379,6 +380,168 @@ export function rankScore(query, text) {
   const hasCjk = /[\u4e00-\u9fff]/.test(query)
   const cjkCos = hasCjk ? cosine(bigramsOf(query), bigramsOf(text)) : queryCoverage
   return queryCoverage * 0.65 + jaccard * 0.20 + cjkCos * 0.15
+}
+
+/** Questions that expect several distinct items ("what activities…", "which books…", "what do they share"). */
+export const LIST_INTENT = /\b(?:what\s+(?:kinds?|types?|sorts?)\s+of|what\s+(?:activities|things|hobbies|interests|books|events|places|games|sports|items|pets|foods?|instruments|countries|cities|ways|artists|bands|shows|movies)|which\s+(?:\w+\s+)?(?:activities|things|books|events|places|hobbies|games|sports|items|pets|countries|cities|instruments|movies|shows)|in\s+what\s+ways|how\s+many|both|in\s+common|share|has\s+\w+\s+(?:done|tried|made|painted|bought|read|visited|attended|played|taken))\b/i
+export const RERANK_POOL = 48
+
+// Generic category words -> concrete members. Used only to widen the candidate pool for list questions,
+// where the question names a category ("activities") and the conversation names the items ("pottery").
+const LEISURE = 'camping hiking swimming running jogging painting pottery drawing sketching reading writing cooking baking gardening yoga dancing singing music guitar piano violin photography cycling biking fishing surfing skiing climbing kayaking volunteering traveling travel gaming chess knitting sewing meditation workout gym soccer basketball tennis golf football baseball volleyball boxing karate taekwondo kickboxing marathon concert museum beach picnic class festival'
+const CATEGORY_MEMBERS = {
+  activ: LEISURE, hobbi: LEISURE, hobby: LEISURE, interest: LEISURE, destress: LEISURE, relax: LEISURE, fun: LEISURE,
+  sport: 'soccer basketball tennis golf football baseball volleyball hockey swimming running cycling boxing karate taekwondo kickboxing skiing surfing marathon',
+  martial: 'karate taekwondo kickboxing judo boxing kung jiu',
+  pet: 'dog puppy cat kitten bird fish hamster rabbit turtle snake horse parrot guinea',
+  anim: 'dog puppy cat kitten bird fish hamster rabbit turtle snake horse parrot eagle owl deer bear',
+  food: 'pizza pasta cake cookie pie bread dessert chocolate sushi taco salad soup curry muffin cupcake brownie pancake',
+  dessert: 'cake cookie pie dessert chocolate muffin cupcake brownie pudding tart icecream',
+  instrument: 'guitar piano violin drum flute saxophone cello ukulele clarinet trumpet',
+  book: 'book novel read author series memoir',
+  art: 'painting drawing sculpture pottery sketch mural canvas',
+  event: 'parade festival conference concert workshop meetup fundraiser race marathon rally ceremony wedding party',
+  movi: 'movie film watch cinema series show',
+  show: 'movie film watch series show',
+}
+const MEMBER_STEMS = Object.fromEntries(Object.entries(CATEGORY_MEMBERS)
+  .map(([key, words]) => [key, new Set(words.split(' ').map(stemWord))]))
+const QUESTION_WORDS = new Set(['what', 'which', 'who', 'when', 'where', 'why', 'how', 'is', 'are', 'did', 'does', 'do', 'has', 'have', 'in', 'the', 'a'])
+
+/** Category members and named people for a list question, or null when the question is not one. */
+export function listExpansion(query) {
+  const raw = String(query || '')
+  if (!LIST_INTENT.test(raw)) return null
+  const members = new Set()
+  for (const term of tokensOf(raw)) {
+    for (const [key, stems] of Object.entries(MEMBER_STEMS)) {
+      if (term.startsWith(key)) for (const stem of stems) members.add(stem)
+    }
+  }
+  const names = [...raw.matchAll(/\b([A-Z][a-z]{2,})(?:'s)?\b/g)].map((m) => m[1]).filter((name) => !QUESTION_WORDS.has(name.toLowerCase()))
+  return { members, names: [...new Set(names.map((name) => name.toLowerCase()))] }
+}
+
+const LEADING_DATE = /^\s*(?:\d{1,2}:\d{2}\s*(?:am|pm)\s+on\s+)?\d{1,2}\s+[A-Za-z]+,?\s+\d{4}\s*(?:·\s*)?/i
+function rerankTerms(text) {
+  return new Set(tokensOf(stripTurnHeader(String(text || '').replace(LEADING_DATE, ''))))
+}
+
+function jaccardSets(left, right) {
+  if (left.size === 0 || right.size === 0) return 0
+  let shared = 0
+  for (const term of left) if (right.has(term)) shared += 1
+  return shared / (left.size + right.size - shared)
+}
+
+/**
+ * Second retrieval stage: rerank the head of a scored candidate list without any paid model.
+ * Combines first-stage relevance (lexical, BM25, recency and memory-link boosts are already in `score`)
+ * with query-term novelty and a redundancy penalty, so list questions keep several distinct items
+ * instead of near-duplicate turns. Candidates below the pool keep their original order.
+ *
+ * @param {string} query
+ * @param {Array<{score:number}>} hits sorted best-first
+ * @param {{ pool?: number, textOf?: (hit:object) => string }} [options]
+ */
+export function rerankCandidates(query, hits, { pool = RERANK_POOL, textOf = (hit) => hit.text } = {}) {
+  if (!Array.isArray(hits) || hits.length < 3) return Array.isArray(hits) ? hits.slice() : []
+  const head = hits.slice(0, Math.max(1, pool))
+  const tail = hits.slice(head.length)
+  const queryTerms = new Set(tokensOf(query))
+  // Measured on the LoCoMo dev split: a soft redundancy penalty did not raise evidence recall, so only
+  // list questions are reordered (query-term novelty), and only near-copies are pushed behind the pool.
+  if (!LIST_INTENT.test(String(query || ''))) return hits.slice()
+  const noveltyWeight = 0.18
+  const redundancyWeight = 0
+  const top = Math.max(...head.map((hit) => hit.score), 1e-9)
+  const items = head.map((hit) => {
+    const all = rerankTerms(textOf(hit))
+    const matched = new Set([...all].filter((term) => queryTerms.has(term)))
+    // Redundancy is judged on what a passage adds beyond the question's own words.
+    const terms = new Set([...all].filter((term) => !queryTerms.has(term)))
+    return { hit, terms, matched, rel: hit.score / top }
+  })
+  const chosen = []
+  const demoted = []
+  const covered = new Set()
+  const remaining = items.slice()
+  while (remaining.length > 0) {
+    let bestIndex = -1
+    let bestValue = -Infinity
+    let bestRedundancy = 0
+    for (let index = 0; index < remaining.length; index += 1) {
+      const item = remaining[index]
+      let redundancy = 0
+      for (const picked of chosen) {
+        const overlap = jaccardSets(item.terms, picked.terms)
+        if (overlap > redundancy) redundancy = overlap
+      }
+      let novel = 0
+      for (const term of item.matched) if (!covered.has(term)) novel += 1
+      const novelty = queryTerms.size > 0 ? novel / queryTerms.size : 0
+      const value = item.rel + noveltyWeight * novelty - redundancyWeight * redundancy
+      if (value > bestValue) {
+        bestValue = value
+        bestIndex = index
+        bestRedundancy = redundancy
+      }
+    }
+    const [item] = remaining.splice(bestIndex, 1)
+    // A near-copy of something already chosen adds nothing to a bounded context: move it behind the pool.
+    if (bestRedundancy >= 0.8) demoted.push(item)
+    else {
+      chosen.push(item)
+      for (const term of item.matched) covered.add(term)
+    }
+  }
+  return [...chosen.map(({ hit }) => hit), ...demoted.map(({ hit }) => hit), ...tail]
+}
+
+export const PACK_DEFAULT_BYTES = 2000
+export const PACK_DEFAULT_PASSAGES = 10
+export const PACK_EVIDENCE_SHARE = 0.6
+
+/**
+ * Evidence-first context packing. Raw supporting excerpts get a reserved share of the byte and passage
+ * budget before any consolidated memory is placed, so a burst of dream-made entries cannot crowd the
+ * evidence out. Unused reserve flows to memories, and leftover space returns to further excerpts.
+ * Items are best-first; an item that does not fit is skipped, not truncated.
+ *
+ * @param {{ evidence?: string[], memories?: string[], maxBytes?: number, maxPassages?: number, evidenceShare?: number }} options
+ * @returns {{ text: string, lines: string[], bytes: number, evidence: number, memories: number }}
+ */
+export function packContext({ evidence = [], memories = [], maxBytes = PACK_DEFAULT_BYTES,
+  maxPassages = PACK_DEFAULT_PASSAGES, evidenceShare = PACK_EVIDENCE_SHARE } = {}) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || !Number.isSafeInteger(maxPassages) || maxPassages <= 0) {
+    throw new Error('Context limits must be positive integers.')
+  }
+  const share = Math.min(1, Math.max(0, Number(evidenceShare)))
+  const clean = (list) => (Array.isArray(list) ? list : []).map((item) => normalizeText(redactSecrets(String(item ?? '')))).filter(Boolean)
+  const ev = clean(evidence)
+  const mem = clean(memories)
+  const picked = { evidence: [], memories: [] }
+  const seen = new Set()
+  let bytes = 0
+  let passages = 0
+  const tryAdd = (kind, line, byteCap, passageCap) => {
+    if (seen.has(line) || passages >= passageCap) return false
+    const size = Buffer.byteLength(line) + Number(passages > 0)
+    if (bytes + size > byteCap) return false
+    seen.add(line)
+    picked[kind].push(line)
+    bytes += size
+    passages += 1
+    return true
+  }
+  const reserveBytes = Math.floor(maxBytes * share)
+  const reservePassages = Math.min(maxPassages, Math.ceil(maxPassages * share))
+  for (const line of ev) tryAdd('evidence', line, reserveBytes, reservePassages)
+  for (const line of mem) tryAdd('memories', line, maxBytes, maxPassages)
+  for (const line of ev) tryAdd('evidence', line, maxBytes, maxPassages)
+  // Memories first (they are short, verified summaries), then the excerpts that support them.
+  const lines = [...picked.memories, ...picked.evidence]
+  return { text: lines.join('\n'), lines, bytes, evidence: picked.evidence.length, memories: picked.memories.length }
 }
 
 export function clamp(value) {
@@ -1212,7 +1375,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     const lines = ['Long-term memory (pinned and profile entries are verbatim; the rest is a summary; use the memory tool to search for more):']
     let used = lines[0].length
     const push = (label, entry) => {
-      const line = `- [${label}/${entry.section}] ${entry.text}${scopeLine(entry.scope)}${freshnessStamp(entry)}`
+      const line = `- [${label}/${entry.section}] ${entry.text}${whenLine(entry.when)}${scopeLine(entry.scope)}${freshnessStamp(entry)}`
       if (used + line.length > INJECT_MAX_CHARS) return false
       lines.push(line)
       used += line.length + 1
@@ -1724,7 +1887,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     return withStoreWrite(() => retrieveAndRecordUse(query, limit, options))
   }
 
-  function retrieveAndRecordUse(query, limit, { contextWindow = 0, host: callerHost, filterHost } = {}) {
+  function retrieveAndRecordUse(query, limit, { contextWindow = 0, host: callerHost, filterHost, rerank = true, expand = rerank } = {}) {
     const text = normalizeText(redactSecrets(query))
     callerHost = boundHost || callerHost
     if (text.length === 0 || (callerHost && !isHostEnabled(callerHost))) return { entries: [], episodes: [] }
@@ -1813,9 +1976,32 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
       const score = relevance + citedBoost + sem * 0.4 + recency * 0.08
       scored.push({ kind: 'episode', score, episode, poolIndex: index, archived: index >= active.length })
     }
+    // Stage 1b: widen the pool for list questions with episodes that name concrete category members.
+    const expansion = expand ? listExpansion(text) : null
+    if (expansion && expansion.members.size > 0) {
+      const top = scored.reduce((max, hit) => Math.max(max, hit.score), 0) || 1
+      const byIndex = new Map(scored.filter((hit) => hit.kind === 'episode').map((hit) => [hit.poolIndex, hit]))
+      for (let index = 0; index < episodePool.length; index += 1) {
+        const episode = episodePool[index]
+        const lower = String(episode.text).toLowerCase()
+        if (expansion.names.length > 0 && !expansion.names.some((name) => lower.includes(name))) continue
+        const body = new Set(tokensOf(stripTurnHeader(episode.text)))
+        let hits = 0
+        for (const stem of expansion.members) if (body.has(stem)) hits += 1
+        if (hits === 0) continue
+        // Weight chosen on the LoCoMo dev split; stronger bonuses lowered evidence recall there.
+        const bonus = top * 0.5 * Math.min(1, hits / 2)
+        const existing = byIndex.get(index)
+        if (existing) existing.score += bonus
+        else scored.push({ kind: 'episode', score: bonus, episode, poolIndex: index, archived: index >= active.length })
+      }
+    }
     const timeOf = (hit) => (hit.kind === 'episode' && hit.episode && typeof hit.episode.t === 'number') ? hit.episode.t : 0
     scored.sort((left, right) => (right.score - left.score) || (timeOf(right) - timeOf(left)))
-    const top = scored.slice(0, limit)
+    const ranked = rerank
+      ? rerankCandidates(text, scored, { textOf: (hit) => (hit.kind === 'entry' ? hit.entry.text : hit.episode.text) })
+      : scored
+    const top = ranked.slice(0, limit)
     const at = now()
     const ownedHits = top.filter((hit) => hit.kind === 'entry' && canChangeEntry(hit.entry, callerHost))
     for (const { entry } of ownedHits) {
@@ -1876,6 +2062,11 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     } else {
       episodes = episodes.map(({ _idx, ...rest }) => rest)
     }
+    // Surface resolved dates for raw excerpts too, anchored to the excerpt's own conversation date.
+    episodes = episodes.map((episode) => {
+      const when = resolveRelativeTimes(episode.text, referenceDateOf(episode.text, episode.t))
+      return when.length > 0 ? { ...episode, when } : episode
+    })
     return {
       entries: entryHits.map((hit) => ({ ...entryForReader(hit.entry), score: hit.score, superseded: superseded.has(hit.entry.id) })),
       episodes,

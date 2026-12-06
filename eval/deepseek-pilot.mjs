@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { bm25Scores, createSomnia, EPISODE_SALIENT_MAX, normalizeText, redactSecrets, stemWord } from '../packages/core/src/somnia.js'
-import { scopeLine } from '../packages/core/src/consolidate.js'
+import { bm25Scores, createSomnia, EPISODE_SALIENT_MAX, normalizeText, packContext, redactSecrets, stemWord } from '../packages/core/src/somnia.js'
+import { scopeLine, whenLine } from '../packages/core/src/consolidate.js'
 
 const MODEL = 'deepseek-flash'
 const DATASET = 'snap-research/locomo@3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376'
@@ -16,7 +16,70 @@ const ARMS = ['noMemory', 'appendOnly', 'somnia']
 const ABLATION_ARMS = ['noMemory', 'appendOnly', 'bm25Only', 'somniaRetrievalOnly', 'somnia']
 const ABLATION_BYTES = 2_000
 const ABLATION_PASSAGES = 10
+const BYTES_PER_PASSAGE = ABLATION_BYTES / ABLATION_PASSAGES
 const ANSWER_SYSTEM = 'Answer briefly using the supplied conversation information. Return only the answer. If the information is insufficient, return Unknown.'
+
+// LoCoMo-style CORRECT/WRONG judge (the generous grading prompt popularised by memory-system evaluations).
+// The judge only ever sees the question, the gold answer and one generated answer: never the arm name.
+export const JUDGE_SYSTEM = 'You grade answers for a memory benchmark. Follow the instructions exactly.'
+const JUDGE_TEMPLATE = `Your task is to label an answer to a question as 'CORRECT' or 'WRONG'. You will be given the following data:
+    (1) a question (posed by one user to another user),
+    (2) a 'gold' (ground truth) answer,
+    (3) a generated answer
+which you will score as CORRECT/WRONG.
+
+The point of the question is to ask about something one user should know about the other user based on their prior conversations.
+The gold answer will usually be a concise and short answer that includes the referenced topic, for example:
+Question: Do you remember what I got the last time I went to Hawaii?
+Gold answer: A shell necklace
+The generated answer might be much longer, but you should be generous with your grading - as long as it touches on the same topic as the gold answer, it should be counted as CORRECT.
+
+For time related questions, the gold answer will be a specific date, month, year, etc. The generated answer might be much longer or use relative time references (like "last Tuesday" or "next month"), but you should be generous with your grading - as long as it refers to the same date or time period as the gold answer, it should be counted as CORRECT. Even if the format differs (e.g., "May 7th" vs "7 May"), consider it CORRECT if it's the same date.
+
+Now it's time for the real question:
+Question: {question}
+Gold answer: {gold}
+Generated answer: {generated}
+
+First, provide a short (one sentence) explanation of your reasoning, then finish with CORRECT or WRONG.
+Do NOT include both CORRECT and WRONG in your response, or it will break the evaluation script.
+Just return the label CORRECT or WRONG in a json format with the key as "label".`
+const JUDGE_MAX_TOKENS = 160
+// Upper bound for a generated answer inside a judge prompt when planning (answers are capped at 96 tokens).
+const PLANNED_ANSWER_BYTES = 96 * 4
+
+export function judgeRequest(question, generated) {
+  return { kind: 'judge', arm: null, system: JUDGE_SYSTEM, maxTokens: JUDGE_MAX_TOKENS,
+    user: JUDGE_TEMPLATE.replace('{question}', question.text).replace('{gold}', question.answer).replace('{generated}', generated) }
+}
+
+/** CORRECT / WRONG from a judge reply, or null when the reply is unusable. */
+export function parseJudge(reply) {
+  const value = String(reply || '')
+  const json = value.match(/"label"\s*:\s*"(CORRECT|WRONG)"/i)
+  if (json) return json[1].toUpperCase()
+  const correct = /\bCORRECT\b/i.test(value)
+  const wrong = /\bWRONG\b/i.test(value)
+  return correct === wrong ? null : (correct ? 'CORRECT' : 'WRONG')
+}
+
+/** Arms and context limits for one configuration. */
+export function armsFor({ ablate = false, wideBytes } = {}) {
+  if (!ablate) return ARMS
+  return wideBytes ? [...ABLATION_ARMS, 'bm25Wide', 'somniaWide'] : ABLATION_ARMS
+}
+
+function limitsFor({ contextBytes = ABLATION_BYTES, contextPassages, wideBytes } = {}) {
+  const bytes = contextBytes
+  const passages = contextPassages ?? Math.max(1, Math.round(bytes / BYTES_PER_PASSAGE))
+  return { bytes, passages, wide: wideBytes ? { bytes: wideBytes, passages: Math.max(1, Math.round(wideBytes / BYTES_PER_PASSAGE)) } : null }
+}
+
+function padFor(arm, ablate, limits) {
+  if (arm === 'somniaWide') return limits.wide.bytes
+  if (arm === 'somnia') return ablate ? limits.bytes : MAX_MEMORY_BYTES
+  return 0
+}
 
 // DeepSeek Flash peak, uncached. The estimate ignores potential cache discounts.
 const inputUsdPerMillion = 0.3
@@ -120,22 +183,22 @@ async function withSomnia(sample, complete, observe, ablate) {
   }
 }
 
-function packPassages(passages) {
+function packPassages(passages, maxBytes = ABLATION_BYTES, maxPassages = ABLATION_PASSAGES) {
   const packed = []
   let bytes = 0
   for (const passage of passages) {
-    if (packed.length === ABLATION_PASSAGES) break
+    if (packed.length === maxPassages) break
     const text = normalizeText(redactSecrets(passage))
     if (!text) continue
     const size = Buffer.byteLength(text) + Number(packed.length > 0)
-    if (bytes + size > ABLATION_BYTES) continue
+    if (bytes + size > maxBytes) continue
     packed.push(text)
     bytes += size
   }
   return packed.join('\n')
 }
 
-function ablationContexts(sample, somnia, retrievalOnly, question) {
+function ablationContexts(sample, somnia, retrievalOnly, question, limits = limitsFor()) {
   const query = normalizeText(redactSecrets(question.text))
   const turns = sample.turns.map((turn) => normalizeText(redactSecrets(turn.text)))
   const scores = bm25Scores(query, turns)
@@ -145,20 +208,26 @@ function ablationContexts(sample, somnia, retrievalOnly, question) {
     .map(({ text }) => text)
   const plain = retrievalOnly.retrieve(query, turns.length)
   const recalled = somnia.retrieve(query, turns.length + ABLATION_PASSAGES)
-  const consolidated = recalled.entries
+  // Somnia's retrieval output: excerpts carry their resolved dates; memories carry `when` and scope.
+  const excerpt = (episode) => `${episode.text}${whenLine(episode.when)}`
+  const memories = recalled.entries
     .filter((entry) => !entry.superseded)
-    .map((entry) => ({ score: entry.score, text: `- [recalled/${entry.section}] ${entry.text}${scopeLine(entry.scope)}` }))
-  const rankedDreamPassages = [...consolidated, ...recalled.episodes]
     .sort((left, right) => right.score - left.score)
-    .map(({ text }) => text)
+    .map((entry) => `- [recalled/${entry.section}] ${entry.text}${whenLine(entry.when)}${scopeLine(entry.scope)}`)
+  const plainEvidence = plain.episodes.map(excerpt)
+  const dreamEvidence = recalled.episodes.map(excerpt)
+  const somniaPack = ({ bytes, passages }, withMemories) => packContext({
+    evidence: withMemories ? dreamEvidence : plainEvidence, memories: withMemories ? memories : [],
+    maxBytes: bytes, maxPassages: passages }).text
   return {
-    noMemory: '', appendOnly: turns.join('\n'), bm25Only: packPassages(lexical),
-    somniaRetrievalOnly: packPassages(plain.episodes.map(({ text }) => text)), somnia: packPassages(rankedDreamPassages),
+    noMemory: '', appendOnly: turns.join('\n'), bm25Only: packPassages(lexical, limits.bytes, limits.passages),
+    somniaRetrievalOnly: somniaPack(limits, false), somnia: somniaPack(limits, true),
+    ...(limits.wide ? { bm25Wide: packPassages(lexical, limits.wide.bytes, limits.wide.passages), somniaWide: somniaPack(limits.wide, true) } : {}),
   }
 }
 
-function contexts(sample, somnia, retrievalOnly, question) {
-  if (retrievalOnly) return ablationContexts(sample, somnia, retrievalOnly, question)
+function contexts(sample, somnia, retrievalOnly, question, limits) {
+  if (retrievalOnly) return ablationContexts(sample, somnia, retrievalOnly, question, limits)
   const recalled = somnia.retrieve(question.text, 10, { contextWindow: 1 })
   const curated = somnia.injectText(question.text)
   const extraEntries = recalled.entries
@@ -177,8 +246,9 @@ function contexts(sample, somnia, retrievalOnly, question) {
   return { noMemory: '', appendOnly: sample.turns.map((turn) => turn.text).join('\n'), somnia: packed.join('\n') }
 }
 
-export async function makePlan(cases, { ablate = false } = {}) {
-  const arms = ablate ? ABLATION_ARMS : ARMS
+export async function makePlan(cases, { ablate = false, judge = false, ...config } = {}) {
+  const arms = armsFor({ ablate, ...config })
+  const limits = limitsFor(config)
   const requests = []
   for (const sample of cases) {
     await withSomnia(sample, (request) => {
@@ -186,19 +256,22 @@ export async function makePlan(cases, { ablate = false } = {}) {
       return { text: '{"ops":[]}' }
     }, (somnia, retrievalOnly) => {
       for (const question of sample.questions) {
-        const example = contexts(sample, somnia, retrievalOnly, question)
+        const example = contexts(sample, somnia, retrievalOnly, question, limits)
         for (const arm of arms) requests.push(answerRequest(arm, question, example[arm]))
+        // Worst case: every arm gives a distinct, maximum-length answer that needs its own judgement.
+        if (judge) for (let n = 0; n < arms.length; n += 1) requests.push(judgeRequest(question, ' '.repeat(PLANNED_ANSWER_BYTES)))
       }
     }, ablate)
   }
   const sum = (fn) => requests.reduce((total, request) => total + fn(request), 0)
-  const conservativeUsd = sum((request) => upperCost(request.arm === 'somnia' && request.kind === 'answer'
-    ? { ...request, user: request.user + ' '.repeat(ablate ? ABLATION_BYTES : MAX_MEMORY_BYTES) } : request))
+  const conservativeUsd = sum((request) => upperCost(request.kind === 'answer' && padFor(request.arm, ablate, limits) > 0
+    ? { ...request, user: request.user + ' '.repeat(padFor(request.arm, ablate, limits)) } : request))
   return {
     conversations: cases.length,
     questions: cases.reduce((n, sample) => n + sample.questions.length, 0),
     requests: requests.length,
     consolidations: requests.filter((request) => request.kind === 'consolidation').length,
+    ...(judge ? { judgeUpperBound: requests.filter((request) => request.kind === 'judge').length } : {}),
     estimatedUncachedUsd: sum((request) => cost(Math.ceil(inputBytes(request) / 4), request.maxTokens)),
     conservativeUsd,
   }
@@ -234,12 +307,14 @@ export function tokenF1(prediction, groundTruth) {
   return (2 * prec * rec) / (prec + rec)
 }
 
-export async function evaluate(cases, complete, detailsOut = null, { ablate = false } = {}) {
-  const arms = ablate ? ABLATION_ARMS : ARMS
+export async function evaluate(cases, complete, detailsOut = null, { ablate = false, judge = false, ...config } = {}) {
+  const arms = armsFor({ ablate, ...config })
+  const limits = limitsFor(config)
   const usage = Object.fromEntries(arms.map((arm) => [arm, {
-    questions: 0, correct: 0, f1Sum: 0, input: 0, output: 0, contextBytes: 0, passages: 0,
+    questions: 0, correct: 0, f1Sum: 0, input: 0, output: 0, contextBytes: 0, passages: 0, judged: 0,
   }]))
   const consolidation = { input: 0, output: 0, calls: 0 }
+  const judging = { calls: 0, input: 0, output: 0, unparsed: 0, skippedUnknown: 0 }
   for (const sample of cases) {
     await withSomnia(sample, async (request) => {
       const result = await complete(request)
@@ -249,10 +324,12 @@ export async function evaluate(cases, complete, detailsOut = null, { ablate = fa
       return result
     }, async (somnia, retrievalOnly) => {
       for (const question of sample.questions) {
-        const context = contexts(sample, somnia, retrievalOnly, question)
+        const context = contexts(sample, somnia, retrievalOnly, question, limits)
         const detail = detailsOut && { sampleId: sample.id, category: question.category, question: question.text, gold: question.answer, answers: {} }
+        const answers = {}
         for (const arm of arms) {
           const answer = await complete(answerRequest(arm, question, context[arm]))
+          answers[arm] = answer.text
           const em = Number(normalize(answer.text) === normalize(question.answer))
           const f1 = tokenF1(answer.text, question.answer)
           usage[arm].questions += 1
@@ -264,17 +341,42 @@ export async function evaluate(cases, complete, detailsOut = null, { ablate = fa
           usage[arm].passages += context[arm] ? context[arm].split('\n').length : 0
           if (detail) detail.answers[arm] = { text: answer.text, em, f1: +f1.toFixed(3) }
         }
+        if (judge) {
+          // One judgement per distinct answer text, so identical answers from different arms are graded
+          // identically and the judge cannot tell which arm produced an answer.
+          const verdicts = new Map()
+          for (const generated of [...new Set(Object.values(answers).map((value) => value.trim()))].sort()) {
+            if (normalize(generated) === 'unknown') {
+              verdicts.set(generated, 'WRONG')
+              judging.skippedUnknown += 1
+              continue
+            }
+            const reply = await complete(judgeRequest(question, generated))
+            judging.calls += 1
+            judging.input += reply.input
+            judging.output += reply.output
+            const label = parseJudge(reply.text)
+            if (label === null) judging.unparsed += 1
+            verdicts.set(generated, label ?? 'WRONG')
+          }
+          for (const arm of arms) {
+            const label = verdicts.get(answers[arm].trim())
+            usage[arm].judged += Number(label === 'CORRECT')
+            if (detail) detail.answers[arm].judge = label
+          }
+        }
         if (detail) detailsOut.push(detail)
       }
     }, ablate)
   }
-  return Object.fromEntries(arms.map((arm) => {
-    const { questions, correct, f1Sum, input, output, contextBytes, passages } = usage[arm]
+  const perArm = Object.fromEntries(arms.map((arm) => {
+    const { questions, correct, f1Sum, input, output, contextBytes, passages, judged } = usage[arm]
     const consolidationInputTokens = arm === 'somnia' ? consolidation.input : 0
     const consolidationOutputTokens = arm === 'somnia' ? consolidation.output : 0
     const extra = consolidationInputTokens + consolidationOutputTokens
     return [arm, { questions, correct, accuracy: correct / questions,
       tokenF1: +(f1Sum / questions).toFixed(4),
+      ...(judge ? { judgeCorrect: judged, judgeAccuracy: judged / questions } : {}),
       answerInputTokens: input, answerOutputTokens: output, consolidationTokens: extra,
       consolidationCalls: arm === 'somnia' ? consolidation.calls : 0,
       averageAnswerTokens: (input + output) / questions,
@@ -283,17 +385,22 @@ export async function evaluate(cases, complete, detailsOut = null, { ablate = fa
         averageContextPassages: passages / questions,
         estimatedUncachedUsd: cost(input + consolidationInputTokens, output + consolidationOutputTokens) } : {}) }]
   }))
+  if (!judge) return perArm
+  Object.defineProperty(perArm, 'judge', { enumerable: false, value: { ...judging, estimatedUncachedUsd: cost(judging.input, judging.output) } })
+  return perArm
 }
 
 export function budgetedCompletion(transport, maxUsd) {
   let spent = 0
-  return async (request) => {
+  const complete = async (request) => {
     if (spent + upperCost(request) > maxUsd) throw new Error('The next request would exceed the approved estimated budget.')
     const response = await transport(request)
     spent += cost(response.input, response.output)
     if (spent > maxUsd) throw new Error('Reported token usage exceeded the approved estimated budget.')
     return response
   }
+  complete.spent = () => spent
+  return complete
 }
 
 async function deepseekCompletion(key, { system, user, maxTokens, signal }) {
@@ -319,14 +426,26 @@ async function deepseekCompletion(key, { system, user, maxTokens, signal }) {
 
 async function main() {
   const { values } = parseArgs({ options: { run: { type: 'boolean' }, heldout: { type: 'boolean' }, ablate: { type: 'boolean' },
-    'max-usd': { type: 'string' }, details: { type: 'boolean' } } })
+    'max-usd': { type: 'string' }, details: { type: 'boolean' }, judge: { type: 'boolean' },
+    'context-bytes': { type: 'string' }, 'context-passages': { type: 'string' }, 'wide-bytes': { type: 'string' } } })
+  const positive = (name) => {
+    if (values[name] === undefined) return undefined
+    const value = Number(values[name])
+    if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`--${name} must be a positive integer.`)
+    return value
+  }
+  const config = { contextBytes: positive('context-bytes'), contextPassages: positive('context-passages'), wideBytes: positive('wide-bytes') }
+  if ((config.contextBytes || config.contextPassages || config.wideBytes) && !values.ablate) throw new Error('Context limits apply to --ablate runs.')
+  const options = { ablate: values.ablate, judge: values.judge, ...config }
+  const limits = limitsFor(config)
   const { cases, dataset, sha256 } = loadPilot({ heldout: values.heldout })
-  const plan = await makePlan(cases, { ablate: values.ablate })
+  const plan = await makePlan(cases, options)
   const metadata = { dataset, sha256, model: MODEL,
     questions: cases.map((sample) => [sample.id, sample.questions.map((q) => q.category)]), plan,
     ...(values.heldout ? { selection: 'disjoint from archived pilot conversations' } : {}),
-    ...(values.ablate ? { arms: ABLATION_ARMS,
-      retrievalContextLimits: { maxBytes: ABLATION_BYTES, maxPassages: ABLATION_PASSAGES },
+    ...(values.ablate ? { arms: armsFor(options),
+      retrievalContextLimits: { maxBytes: limits.bytes, maxPassages: limits.passages, ...(limits.wide ? { wide: { maxBytes: limits.wide.bytes, maxPassages: limits.wide.passages } } : {}) },
+      packing: 'evidence-first: excerpts reserve 60% of bytes and passages before consolidated memories (somnia arms)',
       dryPlanLimit: 'Simulated dreams have empty memory; live requests with stored entries can be larger.' } : {}),
   }
   if (!values.run) {
@@ -341,8 +460,12 @@ async function main() {
   }
   const complete = budgetedCompletion((request) => deepseekCompletion(key, request), maxUsd)
   const details = values.details ? [] : null
-  const results = await evaluate(cases, complete, details, { ablate: values.ablate })
-  console.log(JSON.stringify({ mode: 'live', ...metadata, maxUsd, scoring: 'normalized exact match + stemmed tokenF1', results, ...(details ? { details } : {}) }, null, 2))
+  const results = await evaluate(cases, complete, details, options)
+  const scoring = values.judge
+    ? 'normalized exact match + stemmed tokenF1 + LLM judge (same model, LoCoMo-style generous CORRECT/WRONG prompt, blind to arm; "Unknown" graded WRONG without a call)'
+    : 'normalized exact match + stemmed tokenF1'
+  console.log(JSON.stringify({ mode: 'live', ...metadata, maxUsd, scoring, results,
+    ...(results.judge ? { judge: results.judge } : {}), spentUsdTracker: complete.spent(), ...(details ? { details } : {}) }, null, 2))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

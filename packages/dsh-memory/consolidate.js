@@ -137,6 +137,107 @@ function sameScope(existing, incoming) {
 }
 
 /** Add the v5 fields to entries written by the previous schema, without touching their meaning. */
+// ---- Time anchoring ---------------------------------------------------------------------------
+// Relative times in a quote ("yesterday", "last week", "two years ago", "in 2019") are resolved against
+// the conversation's own date, never the moment of consolidation, and stored on the entry as `when`.
+
+const MONTH_INDEX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 }
+const MONTH_NAME = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const COUNT_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, 'a couple of': 2, couple: 2 }
+const DAY_MS = 86400000
+const LEADING_DATE_PATTERNS = [
+  new RegExp(`^\\s*(?:\\d{1,2}:\\d{2}\\s*(?:am|pm)\\s+on\\s+)?(\\d{1,2})\\s+${MONTH_NAME},?\\s+(\\d{4})`, 'i'),
+  new RegExp(`^\\s*(?:\\d{1,2}:\\d{2}\\s*(?:am|pm)\\s+on\\s+)?${MONTH_NAME}\\s+(\\d{1,2}),?\\s+(\\d{4})`, 'i'),
+  /^\s*(\d{4})-(\d{2})-(\d{2})/,
+]
+
+function monthOf(name) {
+  return MONTH_INDEX[String(name).toLowerCase().slice(0, name.toLowerCase().startsWith('sept') ? 4 : 3)]
+}
+const pad = (n) => String(n).padStart(2, '0')
+const isoDay = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` }
+const isoMonth = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }
+const isoYear = (ms) => String(new Date(ms).getUTCFullYear())
+const startOfDay = (ms) => Math.floor(ms / DAY_MS) * DAY_MS
+const mondayOf = (ms) => { const day = new Date(ms).getUTCDay(); return startOfDay(ms) - ((day + 6) % 7) * DAY_MS }
+const addMonths = (ms, n) => { const d = new Date(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1) }
+const addYears = (ms, n) => { const d = new Date(ms); return Date.UTC(d.getUTCFullYear() + n, 0, 1) }
+
+/** The conversation date written at the start of an excerpt ("1:56 pm on 8 May, 2023 · …"), else the fallback. */
+export function referenceDateOf(excerpt, fallback) {
+  const value = String(excerpt || '')
+  for (const [index, pattern] of LEADING_DATE_PATTERNS.entries()) {
+    const m = value.match(pattern)
+    if (!m) continue
+    const [year, month, day] = index === 0 ? [m[3], monthOf(m[2]), m[1]] : index === 1 ? [m[3], monthOf(m[1]), m[2]] : [m[1], Number(m[2]) - 1, m[3]]
+    const ms = Date.UTC(Number(year), Number(month), Number(day))
+    if (Number.isFinite(ms) && month !== undefined) return ms
+  }
+  const numeric = Number(fallback)
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined
+}
+
+function countOf(raw) {
+  const value = String(raw || '').toLowerCase().trim()
+  if (/^\d+$/.test(value)) return Number(value)
+  return COUNT_WORDS[value]
+}
+
+/**
+ * Resolve relative time phrases against a reference date. Vague phrases ("a few weeks ago") are skipped
+ * rather than guessed. Returns at most 6 `{ phrase, date, precision }` items, `date` as YYYY, YYYY-MM,
+ * YYYY-MM-DD or "week of YYYY-MM-DD".
+ */
+export function resolveRelativeTimes(input, reference) {
+  const ref = Number(reference)
+  if (!Number.isFinite(ref) || ref <= 0) return []
+  const value = String(input || '').replace(LEADING_DATE_PATTERNS[0], '').replace(LEADING_DATE_PATTERNS[1], '')
+  const found = []
+  const add = (phrase, date, precision) => {
+    if (found.length < 6 && !found.some((item) => item.phrase.toLowerCase() === phrase.toLowerCase())) found.push({ phrase, date, precision })
+  }
+  const day = startOfDay(ref)
+  for (const m of value.matchAll(/\b(yesterday|last night|today|tonight|this (?:morning|afternoon|evening)|tomorrow)\b/gi)) {
+    const word = m[1].toLowerCase()
+    const offset = word === 'yesterday' || word === 'last night' ? -1 : word === 'tomorrow' ? 1 : 0
+    add(m[1], isoDay(day + offset * DAY_MS), 'day')
+  }
+  for (const m of value.matchAll(/\b(last|next|this|past)\s+(week|weekend|month|year)\b/gi)) {
+    const dir = m[1].toLowerCase() === 'next' ? 1 : m[1].toLowerCase() === 'this' ? 0 : -1
+    const unit = m[2].toLowerCase()
+    if (unit === 'week') add(m[0], `week of ${isoDay(mondayOf(day) + dir * 7 * DAY_MS)}`, 'week')
+    else if (unit === 'weekend') add(m[0], `weekend of ${isoDay(mondayOf(day) + (dir * 7 + 5) * DAY_MS)}`, 'week')
+    else if (unit === 'month') add(m[0], isoMonth(addMonths(day, dir)), 'month')
+    else add(m[0], isoYear(addYears(day, dir)), 'year')
+  }
+  for (const m of value.matchAll(/\b(\d{1,2}|a couple of|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(day|week|weekend|month|year)s?\s+ago\b/gi)) {
+    const n = countOf(m[1])
+    if (!n) continue
+    const unit = m[2].toLowerCase()
+    if (unit === 'day') add(m[0], isoDay(day - n * DAY_MS), 'day')
+    else if (unit === 'week') add(m[0], `week of ${isoDay(mondayOf(day - n * 7 * DAY_MS))}`, 'week')
+    else if (unit === 'weekend') add(m[0], `weekend of ${isoDay(mondayOf(day) + (5 - n * 7) * DAY_MS)}`, 'week')
+    else if (unit === 'month') add(m[0], isoMonth(addMonths(day, -n)), 'month')
+    else add(m[0], isoYear(addYears(day, -n)), 'year')
+  }
+  for (const m of value.matchAll(/\blast\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi)) {
+    const target = WEEKDAYS.indexOf(m[1].toLowerCase())
+    const back = ((new Date(day).getUTCDay() - target + 7) % 7) || 7
+    add(m[0], isoDay(day - back * DAY_MS), 'day')
+  }
+  for (const m of value.matchAll(/\b(?:in|since|back in|during|from)\s+((?:19|20)\d{2})\b/gi)) {
+    add(m[0], m[1], 'year')
+  }
+  return found
+}
+
+/** A short "(when: …)" suffix for entries or excerpts that carry resolved dates. */
+export function whenLine(when) {
+  const items = Array.isArray(when) ? when.filter((item) => item && item.phrase && item.date) : []
+  return items.length > 0 ? ` (when: ${items.map((item) => `${item.phrase} = ${item.date}`).join('; ')})` : ''
+}
+
 export function migrateEntries(entries) {
   return (Array.isArray(entries) ? entries : []).map((entry) => {
     const scope = normalizeScope(entry.scope)
@@ -216,7 +317,19 @@ function evidenceOf(raw, episodes, now) {
       quote: (quote || text(witness.text)).slice(0, MAX_TEXT),
       at: timestamp(witness.t) ?? now,
     },
+    referenceAt: referenceDateOf(witness.text, timestamp(witness.t) ?? now),
   }
+}
+
+/** Resolved times for a claim: from the verified quote, falling back to the claim text itself. */
+function anchoredTimes(evidence, claim) {
+  const fromQuote = resolveRelativeTimes(evidence.source.quote, evidence.referenceAt)
+  return fromQuote.length > 0 ? fromQuote : resolveRelativeTimes(claim, evidence.referenceAt)
+}
+
+function withTimeCues(cues, when) {
+  if (when.length === 0) return cues
+  return normalizeCues([...(Array.isArray(cues) ? cues : []), ...when.map((item) => item.date.replace(/^(?:week|weekend) of /, ''))])
 }
 
 /**
@@ -301,6 +414,7 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
           evidence.hostOnlyEvidence || isPersonalNiche(storedText) || isPersonalNiche(source.quote)
         )
       )
+      const when = anchoredTimes(evidence, storedText)
       const entry = {
         id: cryptoId(),
         section,
@@ -311,7 +425,8 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
         ...(originHost ? { originHost } : {}),
         ...(inferredHostOnly ? { visibility: 'host-only' } : {}),
         subject: subject || undefined,
-        cues: normalizeCues(raw.cues || raw.tags),
+        cues: withTimeCues(normalizeCues(raw.cues || raw.tags), when),
+        ...(when.length > 0 ? { when } : {}),
         scope,
         source,
         validFrom: source.at,
@@ -371,6 +486,11 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
       if (raw.status === 'background' || raw.status === 'foreground') target.status = raw.status
       if (raw.section && SECTIONS.includes(raw.section)) target.section = raw.section
       target.source = source
+      const when = anchoredTimes(evidence, target.text)
+      if (when.length > 0) {
+        target.when = when
+        target.cues = withTimeCues(target.cues, when)
+      } else delete target.when
       target.reviewedAt = now
       target.lastConfirmedAt = source.at
       results.push({ op: 'UPDATE', accepted: true, id: target.id })
