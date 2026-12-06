@@ -236,3 +236,28 @@ test('CLI permits deletion of an inherited image', (t) => {
   assert.equal(status, 0)
   assert.match(stdout, /safety checks passed/)
 })
+
+test('CLI permits the reviewed Codex plugin icon PNG and still blocks other images', (t) => {
+  const { put, commit, check } = fixture(t)
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3])
+  put('assets/somnia-icon.png', png)
+  commit()
+  const allowed = check()
+  assert.equal(allowed.status, 0)
+  assert.match(allowed.stdout, /safety checks passed/)
+
+  put('assets/other-icon.png', png)
+  commit()
+  const blocked = check()
+  assert.equal(blocked.status, 1)
+  assert.match(blocked.stderr, /sensitive path/)
+})
+
+test('CLI rejects non-PNG bytes at the reviewed Codex plugin icon path', (t) => {
+  const { put, commit, check } = fixture(t)
+  put('assets/somnia-icon.png', 'not a png')
+  commit()
+  const { status, stderr } = check()
+  assert.equal(status, 1)
+  assert.match(stderr, /sensitive path/)
+})

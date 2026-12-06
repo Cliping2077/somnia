@@ -35,7 +35,7 @@
       "Recall my project conventions and recent architecture decisions from Somnia memory."
     ],
     "brandColor": "#8B7CF6",
-    "composerIcon": "./assets/somnia-icon.svg",
-    "logo": "./assets/somnia-icon.svg"
+    "composerIcon": "./assets/somnia-icon.png",
+    "logo": "./assets/somnia-icon.png"
   }
 }
