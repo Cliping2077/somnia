@@ -10,6 +10,8 @@ npx github:Cliping2077/somnia semantic status
 npx github:Cliping2077/somnia semantic off      # back to keyword search only
 ```
 
+If you use the npm package directly, the same commands are `npx -y @cliping2077/somnia semantic on | off | status`.
+
 Restart your MCP clients after turning it on or off. For a single process you can also set `SOMNIA_SEMANTIC=1` or `SOMNIA_SEMANTIC=0`, which overrides the saved setting.
 
 ## What it downloads and where
@@ -42,7 +44,7 @@ Each excerpt and memory keeps its keyword score. When semantic recall is on, a s
 
 Somnia 默认用关键词检索（BM25）。如果问题和记忆用词不同（比如问"她平时有什么爱好"，记忆写的是"报了陶艺课"），关键词检索会漏掉。语义检索会加一个很小的本地模型来补上这类匹配。**默认关闭**，不打开就什么都不变。
 
-- 打开：`npx github:Cliping2077/somnia semantic on`（首次下载约 31 MB），关闭：`semantic off`，查看：`semantic status`。改完后重启 MCP 客户端。
+- 打开：`npx github:Cliping2077/somnia semantic on`（首次下载约 31 MB），关闭：`semantic off`，查看：`semantic status`。只用 npm 包时也可以运行 `npx -y @cliping2077/somnia semantic on`。改完后重启 MCP 客户端。
 - 模型：`minishlab/potion-base-8M`（MIT 许可），是"静态词向量"，没有神经网络运行时、没有原生模块，Somnia 仍然零依赖。下载文件固定版本并校验 SHA-256，不一致就不安装。
 - 存放位置：`~/.somnia/models/potion-base-8M`（或 `SOMNIA_MODEL_DIR`），删掉这个文件夹即可移除。
 - 隐私：向量计算全部在本机进行，不会发送任何记忆、问题或向量。唯一的联网是你手动执行 `semantic on` 时的那次下载。

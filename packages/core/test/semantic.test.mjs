@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { createSomnia, semanticScorer } from '../src/somnia.js'
 import {
   SEMANTIC_MODEL, bertPieces, createSemanticProvider, createWordPiece, downloadModel, modelInstalled,
@@ -142,4 +144,19 @@ test('real model: verified install and a paraphrase match', { skip: !realModel &
   const q = provider.vectorOf('what creative hobbies does she have')
   assert.ok(dot(q, provider.vectorOf('I painted a sunset and went to a pottery class')) > dot(q, provider.vectorOf('My tax invoice is due on Friday')))
   fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('the MCP package CLI reports and toggles the opt-in without touching the network', () => {
+  const home = tmp('cli')
+  const bin = fileURLToPath(new URL('../../mcp/bin.js', import.meta.url))
+  const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home }
+  const status = (dir) => JSON.parse(spawnSync(process.execPath, [bin, 'semantic', 'status', '--dir', dir], { env, encoding: 'utf8' }).stdout)
+  const dir = path.join(home, 'store')
+  assert.equal(status(dir).enabled, false)
+  assert.equal(status(dir).modelInstalled, false)
+  const off = spawnSync(process.execPath, [bin, 'semantic', 'off', '--dir', dir], { env, encoding: 'utf8' })
+  assert.equal(off.status, 0)
+  assert.equal(status(dir).enabled, false)
+  assert.equal(spawnSync(process.execPath, [bin, 'semantic', 'bogus'], { env, encoding: 'utf8' }).status, 1)
+  fs.rmSync(home, { recursive: true, force: true })
 })
