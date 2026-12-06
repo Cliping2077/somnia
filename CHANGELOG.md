@@ -1,18 +1,24 @@
 # Changelog / 更新日志
 
-## Unreleased
+## v1.3.3
+
+Somnia 1.3.3 adds an optional, off-by-default way to find memories that use different words, changes what existing memories are sent when Somnia consolidates with a model, and fixes a bug that could rewrite a memory's id. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. The README download links for the two ZIPs now point to the latest release, so they no longer go stale.
 
 ### English
 
-- Optional semantic recall, off by default: `somnia semantic on` downloads a small local static embedding model (`minishlab/potion-base-8M`, MIT, about 31 MB, pinned revision with SHA-256 checks) into `~/.somnia/models`, and the memory tool's `recall` then adds a similarity bonus to the keyword score (`search`, automatic injection by hooks, and the Dream Journal are unchanged). Embedding runs locally; nothing is sent anywhere. The MCP server starts as before and loads the model on the first recall; any problem with the model falls back to keyword search. No new npm dependencies. See `docs/semantic-recall.md`.
-- Consolidation input: existing memories are sent in a compact form without default fields. When a store has more than 80 memories, the ones related to the new excerpts and the most recently touched are sent instead of the first 80. New excerpts in one request are capped at 18,000 characters; the rest wait for the next consolidation instead of being dropped.
-- Evaluation: `eval/locomo-evidence.mjs --semantic` and a list-question breakdown; `eval/consolidation-cost.mjs` measures consolidation prompt size offline with a local stand-in model.
+- Optional semantic recall, off by default: `somnia semantic on` downloads a small local embedding model (`minishlab/potion-base-8M`, MIT, about 31 MB, pinned revision with SHA-256 checks) into `~/.somnia/models`, and the memory tool's `recall` then adds a similarity bonus to the keyword score. It matches related words and topics ("pottery" finds "ceramics class"); it does not understand vague intent ("what does she do for fun?" usually still finds nothing by itself). It is weak for Chinese, which it splits into single characters; keyword search still works as before. Embedding runs on your computer and nothing is sent anywhere. The MCP server starts as before and loads the model on the first recall (about 0.1 s, roughly 40–70 MB more memory while loaded); any problem with the model falls back to keyword search. `search`, automatic injection by hooks, and the Dream Journal are unchanged. No new npm dependencies. See `docs/semantic-recall.md`.
+- Consolidation input: existing memories are sent in a compact form without default fields. When a store has more than 80 memories, the ones related to the new excerpts and the most recently touched are sent instead of the first 80, so related older memories are more likely to be seen and merged instead of duplicated. New excerpts in one request are capped at 18,000 characters; the rest wait for the next consolidation instead of being dropped. In our measurements the prompt is only a few percent smaller and the bill did not change noticeably, so do not expect this to cut cost; the point is that the model sees the relevant memories.
+- Fix: memory ids, session ids, and workspace hashes are no longer passed through the card-number redaction when a store is loaded. A randomly generated id that happened to contain a long run of digits could be rewritten to `[number]…`, which could break editing that memory or make consolidation mishandle it. This existed in 1.3.2 and earlier.
+- Evaluation scripts: `eval/locomo-evidence.mjs --semantic` and a list-question breakdown; `eval/consolidation-cost.mjs` measures consolidation prompt size offline with a local stand-in model.
+- Downloads: the README ZIP links now use `releases/latest/download/somnia-dsh.zip` and `somnia-multi-client.zip`. Each release attaches those two unversioned names next to the versioned files.
 
 ### 简体中文
 
-- 可选的语义检索（默认关闭）：执行 `somnia semantic on` 会下载一个本地静态词向量模型（`minishlab/potion-base-8M`，MIT，约 31 MB，固定版本并校验 SHA-256）到 `~/.somnia/models`，之后记忆工具的 `recall` 会在关键词得分上加一个相似度加分（`search`、钩子自动注入和梦境手账不变）。计算全在本机，不发送任何数据。MCP 服务启动方式不变，第一次 recall 时才加载模型；模型有任何问题都会退回关键词检索。没有新增 npm 依赖。详见 `docs/semantic-recall.md`。
-- 整理记忆时的输入：现有记忆以精简格式发送（省略默认字段）。记忆超过 80 条时，发送与新片段相关的和最近更新的记忆，而不是前 80 条。单次请求的新片段上限为 18,000 字符，其余的留到下一次整理，不会丢弃。
-- 评测：`eval/locomo-evidence.mjs --semantic` 和列举类问题的分项统计；`eval/consolidation-cost.mjs` 用本地模拟模型离线统计整理请求的大小。
+- 可选的语义检索（默认关闭）：执行 `somnia semantic on` 会下载一个本地小型词向量模型（`minishlab/potion-base-8M`，MIT，约 31 MB，固定版本并校验 SHA-256）到 `~/.somnia/models`，之后记忆工具的 `recall` 会在关键词得分上加一个相似度加分。它能匹配相关的词和话题（问"pottery"能找到"ceramics class"），但理解不了含糊的意图（"她平时做什么消遣"这类问题通常仍然找不到）。中文效果较弱，因为中文会按单字切分；关键词检索照常可用。计算全在本机，不发送任何数据。MCP 服务启动方式不变，第一次 recall 时才加载模型（约 0.1 秒，加载期间多占约 40–70 MB 内存）；模型有任何问题都会退回关键词检索。`search`、钩子自动注入和梦境手账不变。没有新增 npm 依赖。详见 `docs/semantic-recall.md`。
+- 整理记忆时的输入：现有记忆以精简格式发送（省略默认字段）。记忆超过 80 条时，发送与新片段相关的和最近更新的记忆，而不是前 80 条，这样相关的旧记忆更可能被看到并合并，而不是重复新增。单次请求的新片段上限为 18,000 字符，其余的留到下一次整理，不会丢弃。按我们的测量，请求只小了几个百分点，费用没有明显变化，所以不要指望它省钱；它的作用是让模型看到相关的记忆。
+- 修复：读取记忆库时，记忆 id、会话 id 和工作区哈希不再经过"银行卡号"遮盖。随机生成的 id 如果恰好含有一长串数字，可能被改写成 `[number]…`，导致这条记忆无法编辑，或在整理时被错误处理。这个问题在 1.3.2 及更早版本中就存在。
+- 评测脚本：`eval/locomo-evidence.mjs --semantic` 和列举类问题的分项统计；`eval/consolidation-cost.mjs` 用本地模拟模型离线统计整理请求的大小。
+- 下载：README 里的两个 ZIP 链接改为 `releases/latest/download/somnia-dsh.zip` 和 `somnia-multi-client.zip`。以后每个版本都会在带版本号的文件旁边附上这两个不带版本号的文件。
 
 ## v1.3.2
 

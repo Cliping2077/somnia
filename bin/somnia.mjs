@@ -26,7 +26,7 @@ const option = (name, fallback = undefined) => {
 const hasFlag = (name) => argv.includes(name)
 const targetHost = () => option('--host', argv[1]?.startsWith('-') ? undefined : argv[1])
 
-const VERSION = '1.3.2'
+const VERSION = '1.3.3'
 const HELP_TEXT = `Somnia v${VERSION} — Sleep-stage memory & host-native sleep indicators for AI agents
 
 Usage:

@@ -15,7 +15,7 @@ import { createEnvGenerator } from './llm.js'
 import { semanticFor } from './semantic.js'
 
 export const SERVER_NAME = 'somnia-memory'
-export const SERVER_VERSION = '1.3.2'
+export const SERVER_VERSION = '1.3.3'
 export const STATUSLINE_URI = 'ui://somnia/footer'
 export const MEMORY_RESOURCE_URI = 'memory://index'
 

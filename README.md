@@ -45,10 +45,10 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 { "mcpServers": { "somnia": { "command": "npx", "args": ["-y", "@cliping2077/somnia"] } } }
 ```
 
-- **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
-- **Offline multi-client ZIP**: [Download `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
+- **DeepSeek Harness standalone bundle**: [Download `somnia-dsh.zip`](https://github.com/Cliping2077/somnia/releases/latest/download/somnia-dsh.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
+- **Offline multi-client ZIP**: [Download `somnia-multi-client.zip`](https://github.com/Cliping2077/somnia/releases/latest/download/somnia-multi-client.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
 - **Dream Journal Web UI**: `npx github:Cliping2077/somnia ui` (add `--lang zh-CN` for Chinese).
-- **Optional semantic recall** (off by default): `npx github:Cliping2077/somnia semantic on` downloads a small local model (~31 MB) so recall can also find memories that use different words. Nothing leaves your computer. See [docs/semantic-recall.md](docs/semantic-recall.md).
+- **Optional semantic recall** (off by default): `npx github:Cliping2077/somnia semantic on` (or `npx -y @cliping2077/somnia semantic on`) downloads a small embedding model once (~31 MB, stored in `~/.somnia/models`) so recall can also find memories that use related words. It runs on your computer and nothing leaves it; the download is the only network use. Turn it off with `semantic off`; if the model is missing, Somnia falls back to keyword search. It is weak for Chinese. Behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` for the download. Details: [docs/semantic-recall.md](docs/semantic-recall.md).
 
 </details>
 
