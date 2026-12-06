@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Jiahong Chen (@Cliping2077) — https://github.com/Cliping2077/somnia
 /**
  * Somnia core — sleep-stage memory, host-agnostic.
  *

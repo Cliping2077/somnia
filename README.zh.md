@@ -1,90 +1,38 @@
 # Somnia
 
-Somnia 是给 AI Agent 用的开源记忆组件。它在空闲时挑选对话片段、整理带出处和适用范围的记忆。用户可以查看整理报告，也可以从快照恢复。其 DeepSeek Harness 适配器是独立维护的社区插件。
+Somnia 是给 AI Agent 用的开源睡眠期长期记忆系统。闲置 10 分钟后自动在各客户端原生思考位安静入睡，把对话片段去噪整理成带原文出处、按生态位分舱隔离的长期记忆；一敲键盘即刻秒醒（Instant Wake）让位，支持从《梦境手账》随时查看出处、控制跨端共享或回滚快照。
 
-[English](README.md)
+[English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)**
 
-## 下载与首次运行
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="640" />
 
-如果你使用 DeepSeek Harness，请[下载 v1.3.0 插件 ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)。解压后，在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹。参见[稳定版发布说明](https://github.com/Cliping2077/somnia/releases/tag/v1.3.0)和 [DSH 安装指南](docs/install-dsh.md)。
+## 一键安装
 
-### 客户端图鉴
+需要 Node.js 22+。一行命令自动嗅探本机已安装的客户端，预览配置改动并确认安装：
 
-在[互动睡眠指示器演示](https://cliping2077.github.io/somnia/#zh)中切换客户端，用示例数据比较显示效果。解压预览版 ZIP 后，用浏览器打开 `examples/sleep-indicator.html` 即可操作。演示可以离线打开。
+```sh
+npx github:Cliping2077/somnia install
+```
 
-<details>
-<summary>查看各客户端的功能和安装目标</summary>
+也可直接指定单个目标客户端安装（`claude`、`codex`、`gemini`、`dsh`、`cursor`、`windsurf`）：
 
-DeepSeek Harness 和 Codex 已用合成数据在真实客户端中验证。其他 MCP 接入和终端动效仍处于预览阶段。
+```sh
+npx github:Cliping2077/somnia install --host claude --hooks
+gemini extensions install https://github.com/Cliping2077/somnia
+```
 
-| 客户端 | 记忆接入 | 睡眠提示 |
-| --- | --- | --- |
-| [DeepSeek Harness](https://cliping2077.github.io/somnia/#zh:deepseek) | 原生插件提供采集、召回和空闲整理，在 Harness 插件管理器中启用。安装目标为 `dsh`。 | 对话末尾显示鲸尾和文字流光。 |
-| [Codex](https://cliping2077.github.io/somnia/#zh:codex) | `codex` 为 CLI 和桌面端接入本地 MCP。提示词钩子可选，使用前需在客户端信任。 | 实验性 CLI 状态栏需要兼容版本和单独配置。 |
-| [Claude Code](https://cliping2077.github.io/somnia/#zh:claude) | `claude` 接入本地 MCP。可选命令钩子用于采集提示词和补充上下文。 | 演示中提供终端原型。 |
-| [Claude Desktop](https://cliping2077.github.io/somnia/#zh:claude-desktop) | `claude` 检测到桌面端配置时注册本地 MCP。 | 仅提供记忆工具。 |
-| [Gemini CLI](https://cliping2077.github.io/somnia/#zh:gemini) | `gemini` 注册本地 MCP。 | 仅提供记忆工具。 |
-| [Google Antigravity](https://cliping2077.github.io/somnia/#zh:antigravity) | `gemini` 为检测到的 Antigravity 注册本地 MCP。 | 演示中提供终端原型。 |
-| [Cursor](https://cliping2077.github.io/somnia/#zh:cursor) | `cursor` 注册本地 MCP。 | 仅提供记忆工具。 |
-| [Windsurf](https://cliping2077.github.io/somnia/#zh:windsurf) | `windsurf` 注册本地 MCP。 | 仅提供记忆工具。 |
-| [Gemini、Claude、ChatGPT 和 DeepSeek 网页版](https://cliping2077.github.io/somnia/#zh:universal) | Chrome / Edge 解压扩展独立于本地记忆库运行。[扩展安装](packages/web-sleep/README.md#浏览器睡眠提示) | 仅显示网页空闲动效。 |
+- **DeepSeek Harness 专用插件包**：[直接下载 `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)，解压后在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹启用（参见 [DSH 安装指南](docs/install-dsh.md)）。
+- **离线多客户端安装包**：[下载 `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)（内含 Windows `install-windows.cmd`、macOS `install-macos.command`、Linux `install.sh` 双击脚本及 Chrome/Edge 网页扩展 `packages/web-sleep`）。
+- **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN` 查看记忆、核对原文引证、逐条开启/撤回跨端共享或恢复快照。
 
-</details>
+### 旧版 v1.2 记忆库迁移
 
-<img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="DeepSeek Harness 和通用 Somnia 睡眠指示器动画" width="640" />
-
-*用合成数据制作的离线演示。上方是 DeepSeek Harness 版，下方是通用 Somnia 版。*
-
-### 安装到其他客户端
-
-[下载多客户端安装包](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)，解压到单独目录。Windows 可在解压目录中打开 PowerShell，macOS 和 Linux 可打开终端并切换到解压目录。需要 Node.js 22 或更新版本。原来用 v1.2 的用户请先[复制旧记忆库](#复制旧版-deepseek-harness-记忆库)，再安装其他客户端。
-
-1. 运行离线示例，查看 Somnia 如何保留长期偏好、把临时指令限定在当次任务，并附上原文出处。示例使用合成对话和预设模型响应。
-
-   ```sh
-   node examples/quickstart.mjs
-   ```
-
-2. 在本机运行 `doctor`，查看已安装的客户端及对应的安装目标。用 `--dry-run` 预览其中一个目标的配置文件路径，再决定是否安装。下面用 Codex 举例。
-
-   ```sh
-   node bin/somnia.mjs doctor
-   node bin/somnia.mjs install --host codex --dry-run
-   ```
-
-3. 安装到该客户端。重新打开客户端，确认 MCP 工具列表里出现 Somnia 的 `memory` 工具。
-
-   ```sh
-   node bin/somnia.mjs install --host codex
-   ```
-
-4. 打开本地梦境手账，查看记忆、出处和快照，也可以逐条选择是否共享记忆。
-
-   ```sh
-   node bin/somnia.mjs ui --lang zh-CN
-   ```
-
-如需在 Claude Code 或 Codex 中自动采集符合条件的用户输入，并在提交提示词时补充相关记忆，请在安装预览和正式安装命令中都加上 `--hooks`。Codex 还需要在客户端里审核并信任这些钩子。要移除 Codex 接入并保留本地记忆文件，可运行 `node bin/somnia.mjs uninstall --host codex`。
-
-在预览和安装命令中加入 `--workspace "<绝对路径>"` 可把 MCP 绑定到指定项目。钩子按客户端报告的工作区保存，因此全局 MCP 不会读取这些项目条目。梦境手账里的 **共享这条** 会让同一工作区的其他客户端读取这条摘要，**停止共享** 可以撤回。也可在本地命令行使用 `share <id>` 和 `unshare <id>`。
-
-未记录归属客户端的旧条目会保留在本机，可在手账中查看。用下方迁移流程可以将已核验的 v1.2 记忆库导入为 DeepSeek 私有记忆。
-
-#### 复制旧版 DeepSeek Harness 记忆库
-
-迁移前先关闭 DeepSeek Harness，再运行只读计划，查看源目录、目标目录和备份路径。
+原 v1.2 DeepSeek Harness 用户请先关闭客户端，在接入新客户端前预览并迁移旧记忆库（可用 `--rollback` 无损回退）：
 
 ```sh
 node bin/somnia.mjs migrate-dsh
+node bin/somnia.mjs migrate-dsh --apply
 ```
-
-如果计划显示 `ready`，加上 `--apply` 可将 `~/.dsh/memory` 复制到新的 `~/.somnia/memory`，并创建经过校验的备份。稳定版记忆库保留在原处，导入的记忆仅 DeepSeek Harness 可见。使用自定义路径时，请在预览和执行命令中都指定对应的 `--source` 或 `--destination`。
-
-可用 `node bin/somnia.mjs migrate-dsh --rollback` 将迁移副本移出当前路径。回退前会校验两个记忆库和备份。请在安装其他客户端或写入新记忆之前回退。如果任一目录已变化，请保留两份数据，再用经过校验的备份恢复。[v1.2.0 发布包](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0)仍可打开原记忆库。
-
-随包附带的启动脚本会检测本机客户端。可从菜单选中一个目标，先预览配置改动，再确认安装。Windows 在 PowerShell 中运行 `.\install-windows.cmd`，macOS 运行 `bash install-macos.command`，Linux 运行 `bash install.sh`。如需先查看配置路径，请运行上面的 `--dry-run` 命令。一个安装目标可能涵盖多个已安装的客户端，例如 Gemini CLI 与 Antigravity，具体以预览列出的配置文件为准。
-
-本地 MCP 提供 `memory` 工具，用于保存、搜索和检查记忆。MCP 安装默认使用本地模式，不连接远程模型，也不会在后台自动调用模型。记忆默认仅原客户端可见，可在梦境手账中逐条开启或关闭共享。项目记忆仍要求工作区匹配。其他客户端只能取得已共享的记忆条目，原始对话证据保留在原客户端。
 
 ## DeepSeek API 试跑存档（LoCoMo）
 
@@ -196,6 +144,7 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 现有评估覆盖召回、出处校验和恢复等行为，长期对话中的实际收益仍需要更多验证。
 
-## 许可
 
-MIT。见 [LICENSE](LICENSE)。
+## 开源协议与所有权保护
+
+Copyright © 2026 Jiahong Chen ([@Cliping2077](https://github.com/Cliping2077))。睡眠蒸馏核心引擎与《梦境手账》（`packages/core`、`lib`、`bin`）采用 **`MPL-2.0`** 协议（任何修改核心文件后的再分发均须开源回馈并保留署名），各宿主薄适配层采用 **`MIT`** 协议，品牌与视觉标识受 [`TRADEMARK.md`](TRADEMARK.md) 保护。

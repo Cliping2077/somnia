@@ -3,7 +3,7 @@
 [简体中文](#本地-mcp)
 
 A local stdio MCP server for saving, searching, and reviewing Somnia memories.
-From an extracted preview ZIP, see the [first-run checklist](../../README.md#download-and-first-run)
+From an extracted preview ZIP, see the [first-run checklist](../../README.md#quick-start)
 for supported clients. The installer configures one client at a time.
 
 For a client outside the installer list, configure a local stdio server with
@@ -40,10 +40,10 @@ provider requires manual selection in a compatible build.
 
 ## 本地 MCP
 
-此服务通过本地 stdio 提供 `memory` 工具，用于保存、搜索和审阅记忆。预览版安装器每次接入一个客户端，见[首次运行说明](../../README.zh.md#下载与首次运行)。
+此服务通过本地 stdio 提供 `memory` 工具，用于保存、搜索和审阅记忆。预览版安装器每次接入一个客户端，见[首次运行说明](../../README.zh.md#一键安装)。
 
 如果设置的客户端不在安装器列表中，可按上面的 JSON 自行添加本地 MCP 服务。将三个路径分别替换为本机的 Node.js 22 或更新版本、解压后的 CLI 和该客户端的记忆目录。Windows 的 JSON 路径也可以用正斜杠。使用期间请保留 CLI 所在目录。重开客户端后，检查工具列表里是否有 `memory`。需要独立存储时，请为手动接入的每个客户端指定不同的 `--dir`。
 
 默认模式提供本地记忆工具，后台不调用模型。Claude Code 和 Codex 的可选钩子可自动采集符合条件的用户输入。Codex CLI 的状态栏需要在兼容版本中手动选择提供方。
 
-MIT · [LICENSE](LICENSE)
+MIT (Adapter) & MPL-2.0 (Core) · [LICENSE](LICENSE)

@@ -3,6 +3,8 @@
   "version": "1.3.0",
   "description": "Sleep-stage memory with native Nightcap Clawd indicator in the thinking slot",
   "author": {
-    "name": "Somnia Contributors"
-  }
+    "name": "Jiahong Chen (@Cliping2077)",
+    "url": "https://github.com/Cliping2077"
+  },
+  "license": "MIT AND MPL-2.0"
 }

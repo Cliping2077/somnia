@@ -62,4 +62,4 @@ Runtime override: `memory { "action": "config", "idleMinutes": 10 }`.
   state.json
 ```
 
-License: MIT.
+License: MIT (Adapter) & MPL-2.0 (Core) · [LICENSE](LICENSE).

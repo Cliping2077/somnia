@@ -94,6 +94,17 @@ try {
     case 'install':
     case 'init': {
       const host = targetHost()
+      if (!host && process.stdin.isTTY && !hasFlag('--dry-run')) {
+        const prompt = createInterface({ input: process.stdin, output: process.stdout })
+        try {
+          const res = await setupClient({ ask: (label) => prompt.question(label), locale: option('--lang'), somniaDir: dir })
+          for (const item of res?.installed || []) console.log(`✓ [${item.host}] installed / 已安装 → ${item.target}\n    ${item.note}`)
+          if (res?.backupDir) console.log(`Settings backup / 配置备份 → ${res.backupDir}`)
+        } finally {
+          prompt.close()
+        }
+        break
+      }
       if (!host) throw new Error('Choose one client with --host. Run somnia doctor to list clients. / 请用 --host 指定一个客户端。')
       const dryRun = hasFlag('--dry-run')
       const res = installHosts({

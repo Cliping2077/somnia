@@ -1,107 +1,41 @@
+<!-- mcp-name: io.github.cliping2077/somnia -->
 # Somnia
 
-Somnia is an open-source memory component for AI agents. During an idle
-period, it turns selected conversation excerpts into scoped memory updates
-with citations. Reports and snapshots let you inspect changes and recover
-an earlier memory state. Its DeepSeek Harness adapter is an independently
-maintained community plugin.
+Somnia is an open-source sleep-stage memory system for AI agents. After 10 minutes of idle time, it consolidates selected conversation excerpts into scoped, quote-verified memories and displays a subtle native sleep indicator right inside your host's thinking slot—waking with Instant Wake when you type again.
 
-[简体中文](README.zh.md)
+[简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)**
 
-## Download and first run
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="640" />
 
-For DeepSeek Harness, [download the v1.3.0 plugin ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle**. See the [stable release notes](https://github.com/Cliping2077/somnia/releases/tag/v1.3.0) and [DSH installation guide](docs/install-dsh.md).
+## Quick Start
 
-### Client gallery
+Requires Node.js 22+. Run the interactive installer to detect local clients, preview changes, and install:
 
-Use the [interactive sleep indicator demo](https://cliping2077.github.io/somnia/#en) to switch clients and compare the indicators using sample data. To run it, open `examples/sleep-indicator.html` in your browser from the extracted preview ZIP. The demo also works offline.
+```sh
+npx github:Cliping2077/somnia install
+```
 
-<details>
-<summary>Client features and install targets</summary>
+Or install directly for a specific client (`claude`, `codex`, `gemini`, `dsh`, `cursor`, `windsurf`):
 
-DeepSeek Harness and Codex were tested in their installed runtimes with synthetic data. Other MCP clients and terminal effects remain in preview.
+```sh
+npx github:Cliping2077/somnia install --host claude --hooks
+gemini extensions install https://github.com/Cliping2077/somnia
+```
 
-| Client | Memory integration | Sleep indicator |
-| --- | --- | --- |
-| [DeepSeek Harness](https://cliping2077.github.io/somnia/#en:deepseek) | Native plugin with capture, recall, and idle consolidation. Enable the bundle in Harness. The installer target is `dsh`. | Whale tail and shimmer at the end of the conversation. |
-| [Codex](https://cliping2077.github.io/somnia/#en:codex) | `codex` installs local MCP for CLI and desktop. Trusted prompt hooks are optional. | The experimental CLI footer requires separate setup in a compatible build. |
-| [Claude Code](https://cliping2077.github.io/somnia/#en:claude) | `claude` installs local MCP. Command hooks for prompt capture and context are optional. | Terminal prototype in the demo. |
-| [Claude Desktop](https://cliping2077.github.io/somnia/#en:claude-desktop) | `claude` registers local MCP when it detects the desktop configuration. | Memory tool only. |
-| [Gemini CLI](https://cliping2077.github.io/somnia/#en:gemini) | `gemini` registers local MCP. | Memory tool only. |
-| [Google Antigravity](https://cliping2077.github.io/somnia/#en:antigravity) | `gemini` registers local MCP for a detected Antigravity installation. | Terminal prototype in the demo. |
-| [Cursor](https://cliping2077.github.io/somnia/#en:cursor) | `cursor` registers local MCP. | Memory tool only. |
-| [Windsurf](https://cliping2077.github.io/somnia/#en:windsurf) | `windsurf` registers local MCP. | Memory tool only. |
-| [Gemini, Claude, ChatGPT, and DeepSeek on the web](https://cliping2077.github.io/somnia/#en:universal) | The unpacked Chrome / Edge extension runs separately from the memory store. [Extension setup](packages/web-sleep/README.md) | Page-idle overlay only. |
+- **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
+- **Offline multi-client ZIP**: [Download `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
+- **Dream Journal Web UI**: Inspect consolidated memories, source quotes, snapshots, and per-memory cross-client sharing (`npx github:Cliping2077/somnia ui`).
 
-</details>
+### Legacy v1.2 DeepSeek Harness Migration
 
-<img src="https://github.com/Cliping2077/somnia/releases/download/v1.0.5/somnia-sleep-demo.gif" alt="Animated DeepSeek Harness and universal Somnia sleep indicators" width="640" />
-
-*Offline demo with synthetic data. The Harness indicator is above the universal indicator.*
-
-### Install for another client
-
-[Download the multi-client installer ZIP](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) and extract it to its own directory. Open PowerShell from
-that directory on Windows, or open Terminal on macOS or Linux and change into
-the extracted directory. Somnia needs Node.js 22 or newer. If you already use v1.2, [copy the old memory store](#copy-a-legacy-deepseek-harness-store) before installing for another client.
-
-1. Run the offline example. It shows how Somnia preserves a durable preference, keeps a one-off instruction scoped to its task, and records the supporting quote. It uses synthetic data and a local model fixture.
-
-   ```sh
-   node examples/quickstart.mjs
-   ```
-
-2. Run `doctor` on your computer to see which clients you have and the available target names. Use `--dry-run` to preview the configuration paths for one target before deciding to install. The example selects Codex.
-
-   ```sh
-   node bin/somnia.mjs doctor
-   node bin/somnia.mjs install --host codex --dry-run
-   ```
-
-3. Install for that client. Reopen the client and check that its MCP tools include Somnia’s `memory` tool.
-
-   ```sh
-   node bin/somnia.mjs install --host codex
-   ```
-
-4. Open the local Dream Journal to review entries, sources, and snapshots. The Journal lets you choose whether to share an individual entry.
-
-   ```sh
-   node bin/somnia.mjs ui --lang en
-   ```
-
-Add `--hooks` to both the installation preview and the installation command for Claude Code or Codex if you want automatic capture of eligible user prompts and relevant memory at prompt time. In Codex, review and trust the hooks in the client before they can run. To remove the Codex integration and keep the local memory files, run `node bin/somnia.mjs uninstall --host codex`.
-
-Use `--workspace "<absolute path>"` on the preview and install commands to bind MCP to a project. Hooks use the workspace reported by their client. A user-wide MCP connection does not read those project-scoped entries. In the Dream Journal, **Share this memory** shares the summary with other clients in the same workspace, and **Stop sharing** revokes access. The local CLI also supports `share <id>` and `unshare <id>`.
-
-Older entries with no recorded client ownership stay on disk and are visible in the local journal. Use the guided migration below to adopt a verified v1.2 store as private DeepSeek memory.
-
-#### Copy a legacy DeepSeek Harness store
-
-Close DeepSeek Harness before migration. Run the read-only plan to see the source, destination, and backup paths.
+If you used Somnia v1.2 in DeepSeek Harness, close Harness and preview or apply migration before adding other clients:
 
 ```sh
 node bin/somnia.mjs migrate-dsh
+node bin/somnia.mjs migrate-dsh --apply
 ```
 
-If the plan reports `ready`, rerun with `--apply` to copy `~/.dsh/memory`
-into a fresh `~/.somnia/memory` and make a verified backup. The stable
-store stays in place and imported memories are private to DeepSeek Harness.
-For a custom path, use `--source` or `--destination` in the plan and apply
-commands.
-
-Use `node bin/somnia.mjs migrate-dsh --rollback` to move an untouched adopted
-store aside. Rollback checks both stores and the backup before moving the
-adopted copy. Run rollback before installing another client or writing new memory to the destination. After either store changes, keep both copies and use the verified backup for recovery. [The v1.2.0 release](https://github.com/Cliping2077/somnia/releases/tag/v1.2.0) can still open the original store.
-
-The included launchers detect installed clients, show a menu and preview the planned changes before you confirm one target. On
-Windows, run `.\install-windows.cmd` in PowerShell. On macOS, run
-`bash install-macos.command`. On Linux, run `bash install.sh`. Use the
-`--dry-run` command above to see the configuration paths first. Targets that
-cover related installed clients, such as Gemini CLI and Antigravity, can list
-more than one configuration file.
-
-Local MCP gives a client the `memory` tool to save, search, and review entries. MCP installs start in local mode with no remote model provider or automatic background model calls. Entries are private to their host by default. To make an entry available to another client, share it explicitly in the Dream Journal. Project-scoped recall still requires a matching workspace, and the receiving client gets the shared memory entry without its raw conversation evidence. The Journal is also where you review or turn off sharing.
+Use `node bin/somnia.mjs migrate-dsh --rollback` to restore before writing new entries.
 
 ## LoCoMo pilot with the DeepSeek API
 
@@ -291,6 +225,7 @@ The evaluation scripts measure behaviors such as retrieval, source validation
 and restoration. Long-running conversations and the effect of memory on final
 answers still need broader evaluation.
 
-## License
 
-MIT. See [LICENSE](LICENSE).
+## License & Ownership
+
+Copyright © 2026 Jiahong Chen ([@Cliping2077](https://github.com/Cliping2077)). Core sleep-consolidation engine (`packages/core`, `lib`, `bin`) is licensed under **MPL-2.0**; thin host adapters are licensed under **MIT**. See [`LICENSE`](LICENSE) and [`TRADEMARK.md`](TRADEMARK.md).

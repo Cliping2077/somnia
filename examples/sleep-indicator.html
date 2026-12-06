@@ -2,274 +2,2905 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Compare Somnia's sleep indicators and memory integrations by client.">
-<title>Somnia sleep indicators</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="description" content="Somnia v1.3.0 — Sleep-stage long-term memory for AI agents across Claude Code, DeepSeek Harness, OpenAI Codex, Google Gemini, and MCP. Consolidates memories while idle and wakes with Instant Wake.">
+<meta name="author" content="Jiahong Chen (@Cliping2077)">
+<meta name="theme-color" content="#050611">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Somnia — Sleep-Stage Memory for AI Agents">
+<meta property="og:description" content="Where AI memory consolidates while your agent sleeps. Native sleep indicators & scoped quote-verified recall for Claude, DeepSeek, Codex, Gemini & MCP.">
+<meta property="og:url" content="https://cliping2077.github.io/somnia/">
+<meta property="og:image" content="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Somnia v1.3.0 — Sleep-Stage Memory for AI Agents">
+<meta name="twitter:description" content="Native sleep-stage consolidation, Instant Wake, and Dream Journal across Claude, DeepSeek, Codex, Gemini & MCP.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23090b1d'/%3E%3Cpath d='M21.8 19.6A8.5 8.5 0 0 1 12.4 10.2a8.5 8.5 0 1 0 9.4 9.4Z' fill='%23c4b5fd'/%3E%3Ccircle cx='21.5' cy='10.5' r='1.5' fill='%23fde68a'/%3E%3C/svg%3E">
+<title>Somnia — Sleep-Stage Memory for AI Agents</title>
 <style>
 :root {
-  --dsw-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --dsh-content-font-size: 14px;
-  --dsw-static-deepseek-500: rgb(65 118 230);
-  --dsw-static-blue-950: rgb(23 37 84);
-  --dsw-alias-label-deep-diving: color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950));
-  --dsw-alias-label-deep-diving-shimmer: color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950));
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
-body {
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
   margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  color: #293447;
-  font-family: var(--dsw-font-family);
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050611;
+  color: #f4f6ff;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
-main { width: min(860px, calc(100% - 48px)); margin: 32px auto; }
-header { padding-bottom: 16px; border-bottom: 1px solid #e8ebf1; }
-h1 { margin: 0 0 14px; font-size: 24px; font-weight: 650; }
-.controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 16px; }
-.controls label { display: grid; gap: 5px; font-size: 13px; }
-.controls select, .controls a {
-  color: #293447; background: #fff; border: 1px solid #bac5d7; border-radius: 5px;
-  font: inherit; font-size: 14px; padding: 8px 10px;
-}
-.controls a { text-decoration: none; }
-.controls :focus-visible { outline: 2px solid #4176e6; outline-offset: 3px; }
-section { padding: 23px 0; }
-section + section { border-top: 1px solid #e8ebf1; }
-h2 { margin: 0 0 7px; color: #596477; font-weight: 600; font-size: 16px; line-height: 24px; }
-.sample { width: fit-content; max-width: 100%; zoom: 2; }
-.note { margin: 9px 0 0; color: #596477; font-size: 14px; }
-.terminal {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: fit-content; max-width: 100%;
-  min-height: 28px; padding: 7px 12px; border: 1px solid #e8ebf1; border-radius: 6px;
-  font: 14px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-.dot { color: #64748b; animation: breathe 3.2s ease-in-out infinite; }
-.night { color: #8850aa; }
-.spark { color: #4176e6; }
-@keyframes breathe { 50% { opacity: .45; } }
-.generic_moon { position: relative; }
-.generic_moon::before { content: ""; position: absolute; inset: 1px 1px 3px 3px; border-radius: 50%; box-shadow: -2px 2px 0 1px currentColor; }
 
-.mem_sleep{display:flex;align-items:center;gap:6px;height:28px;
-  font-size:calc(var(--dsh-content-font-size,14px) - 2px);
-  line-height:22px;color:var(--dsw-alias-label-deep-diving,#4C8DFF);
-  font-variant-numeric:tabular-nums;
-  --dsw-alias-label-shimmer:var(--dsw-alias-label-deep-diving-shimmer,#DCEBFF);
-  user-select:none;white-space:nowrap}
-.mem_sleep .mem_whale{width:14px;height:14px;flex:none;overflow:visible;
-  transform-origin:35% 75%;animation:memWag 3.4s ease-in-out infinite}
-.mem_shimmer{position:relative;display:inline-grid;width:max-content;max-width:100%;
-  min-width:0;vertical-align:top;color:inherit}
-.mem_shimmer_content{display:flex;align-items:center;min-width:0}
-.mem_shimmer_text{color:inherit}
-.mem_shimmer_text[data-shimmer-text]:after{content:attr(data-shimmer-text)}
-.mem_shimmer_decoration{position:absolute;inset:0;overflow:clip;pointer-events:none;user-select:none}
-.mem_shimmer_sweep{position:absolute;inset:0;overflow:hidden;
-  color:var(--dsw-alias-label-shimmer);
-  mask-image:linear-gradient(105deg,transparent 0%,black 40% 60%,transparent 100%);
-  -webkit-mask-image:linear-gradient(105deg,transparent 0%,black 40% 60%,transparent 100%);
-  transform:translate(-100%);
-  animation:memShimmerSweep 1.5s steps(48,end) .3s infinite}
-.mem_shimmer_highlight{width:100%;height:100%;transform:translate(100%);
-  animation:memShimmerHighlight 1.5s steps(48,end) .3s infinite}
-.mem_zzz{position:relative;width:20px;height:14px;flex:none;margin-left:-2px;align-self:center;overflow:visible}
-.mem_zzz i{position:absolute;left:0;font-style:italic;font-weight:600;line-height:1;
-  color:var(--dsw-alias-label-deep-diving,#4C8DFF);
-  animation:memRise 2.4s ease-in-out infinite;will-change:transform,opacity}
-.mem_zzz i:nth-child(1){font-size:6px;left:0;bottom:0;animation-delay:0s}
-.mem_zzz i:nth-child(2){font-size:6px;left:5px;bottom:3px;animation-delay:.3s}
-.mem_zzz i:nth-child(3){font-size:7px;left:10px;bottom:6px;animation-delay:.6s}
-@keyframes memWag{0%,100%{transform:rotate(0) translateY(0)}
-  50%{transform:rotate(-6deg) translateY(-1px)}}
-@keyframes memShimmerSweep{0%{transform:translate(-100%)}66.6667%,to{transform:translate(100%)}}
-@keyframes memShimmerHighlight{0%{transform:translate(100%)}66.6667%,to{transform:translate(-100%)}}
-@keyframes memRise{
-  0%{opacity:0;transform:translate(0,0)}
-  25%{opacity:1}
-  70%{opacity:.9}
-  100%{opacity:0;transform:translate(3px,-3px)}}
-@media(prefers-reduced-motion:reduce){
-  .mem_sleep .mem_whale,.mem_zzz i,.dot{animation:none}
-  .mem_shimmer_decoration{display:none}}
-@media (max-width: 540px) {
-  main { width: calc(100% - 32px); }
-  .sample { zoom: 1; }
+/*
+ * TRUE 3D DEPTH-INTERLEAVED DEEP-FIELD GALAXY ARCHITECTURE:
+ * 0. #cosmos-ambient-canvas (z-index: 1) -> Deep twilight sky, distant 3D miniature galaxies, drag star-trails & breathing micro-constellations
+ * 1. #sky-back-canvas       (z-index: 2) -> Far hemisphere (wz < 0) of central 3D Gossamer Galactic Disk & 25,500 Pastel Stars
+ * 2. Back .sleeper-pill     (z: 15..45)  -> Far-side capsules (wz < 0), gently veiled behind front galactic mist
+ * 3. #sky-front-canvas      (z-index: 52)-> Near hemisphere (wz > 0) of central 3D Gossamer Galactic Disk & Foreground Stardust
+ * 4. #wake-front-canvas     (z-index: 53)-> Capsule wakes & subtle foreground drag star-trails
+ * 5. Front .sleeper-pill    (z: 60..98)  -> Near-side capsules (wz >= 0), crisp frosted glass floating in front
+ */
+#cosmos-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#sky-back-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  cursor: grab;
+  touch-action: none;
+}
+#sky-back-canvas.dragging { cursor: grabbing; }
+
+#sky-front-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 52;
+  pointer-events: none;
+}
+
+#wake-front-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 53;
+  pointer-events: none;
+}
+
+/* Minimalist Corner Bar */
+.hud-top {
+  position: fixed;
+  top: 24px;
+  left: 30px;
+  right: 30px;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.hud-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  pointer-events: auto;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.84;
+  transition: opacity .25s ease;
+}
+.hud-brand:hover { opacity: 1; }
+.hud-brand-name {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(240, 242, 255, 0.90);
+}
+.hud-brand-ver {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: rgba(206, 208, 242, 0.45);
+}
+.hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.ghost-pill {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(234, 236, 252, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  text-decoration: none;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: background .22s ease, border-color .22s ease, color .22s ease, box-shadow .28s ease;
+}
+.ghost-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+.ghost-pill[data-muted="true"] { opacity: 0.46; }
+.ghost-pill[data-ringing="true"] {
+  border-color: rgba(220, 208, 252, 0.48);
+  box-shadow: 0 0 18px rgba(204, 194, 248, 0.22);
+}
+
+/* True Translucent Frosted Glass + Soft Pastel Galactic Rim Sheen */
+.sleeper-pill {
+  --sheen-deg: 180deg;
+  --rim-alpha: 0.26;
+  --glow-alpha: 0.11;
+  --surface-alpha: 0.068;
+  --rim-r: 224;
+  --rim-g: 214;
+  --rim-b: 246;
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 14px 25px 14px 20px;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      var(--sheen-deg),
+      rgba(var(--rim-r), var(--rim-g), var(--rim-b), calc(var(--surface-alpha) + 0.036)) 0%,
+      rgba(186, 194, 238, var(--surface-alpha)) 48%,
+      rgba(16, 19, 42, calc(var(--surface-alpha) + 0.115)) 100%
+    );
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    0 18px 46px rgba(3, 4, 14, 0.48),
+    0 0 32px rgba(var(--rim-r), var(--rim-g), var(--rim-b), var(--glow-alpha)),
+    inset 0 1px 0.5px rgba(248, 244, 255, calc(var(--rim-alpha) * 0.90)),
+    inset 0 -1px 0.5px rgba(172, 204, 245, 0.07);
+  backdrop-filter: blur(22px) saturate(142%);
+  -webkit-backdrop-filter: blur(22px) saturate(142%);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  will-change: transform, opacity, filter;
+  transition: box-shadow .25s ease;
+}
+.sleeper-pill * {
+  pointer-events: none;
+}
+.sleeper-pill::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 999px;
+  padding: 1px;
+  background: linear-gradient(
+    var(--sheen-deg),
+    rgba(var(--rim-r), var(--rim-g), var(--rim-b), var(--rim-alpha)) 0%,
+    rgba(186, 210, 246, calc(var(--rim-alpha) * 0.42)) 44%,
+    rgba(255, 255, 255, 0.04) 76%,
+    rgba(202, 192, 242, calc(var(--rim-alpha) * 0.34)) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.sleeper-pill:hover {
+  --rim-alpha: 0.48 !important;
+  --glow-alpha: 0.22 !important;
+}
+.sleeper-pill[data-open="true"] {
+  --rim-alpha: 0.56 !important;
+  --glow-alpha: 0.26 !important;
+}
+
+/* Native Sleep Indicators */
+.mem_sleep {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16.5px;
+  font-weight: 440;
+  line-height: 25px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgba(246, 247, 255, 0.95);
+}
+.mem_sleep[data-host="claude"] { color: #f7f3ec; }
+.mem_sleep[data-host="codex"] {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  color: #e6edf9;
+}
+.mem_sleep[data-host="gemini"] { color: #f2f6ff; }
+
+/* Single-Node Zero-Jitter Shimmer */
+.shimmer-single {
+  display: inline-block;
+  background-image: linear-gradient(
+    105deg,
+    #a8c5ff 0%,
+    #a8c5ff 36%,
+    #ffffff 49%,
+    #ebe4ff 53%,
+    #a8c5ff 66%,
+    #a8c5ff 100%
+  );
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: singleShimmer 2.5s linear infinite;
+}
+@keyframes singleShimmer {
+  0% { background-position: 130% 0; }
+  68%, 100% { background-position: -60% 0; }
+}
+
+.mem_whale {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  overflow: visible;
+  color: #a8c5ff;
+  transform-origin: 35% 75%;
+  animation: memWag 3.4s ease-in-out infinite;
+}
+.clawd_icon {
+  width: 36px;
+  height: 32px;
+  flex: none;
+  display: block;
+  overflow: visible;
+  transform: translateY(-2px);
+  image-rendering: pixelated;
+}
+.codex_dot_ind {
+  width: 8.5px;
+  height: 8.5px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: 0 0 12px rgba(226, 232, 240, 0.6);
+  flex: none;
+}
+.gemini_icon {
+  width: 25px;
+  height: 23px;
+  flex: none;
+  overflow: visible;
+  display: block;
+  color: #9ec1ff;
+}
+
+.mem_zzz {
+  position: relative;
+  width: 24px;
+  height: 18px;
+  flex: none;
+  margin-left: -1px;
+  align-self: center;
+  overflow: visible;
+}
+.mem_zzz i {
+  position: absolute;
+  left: 0;
+  font-style: italic;
+  font-weight: 650;
+  line-height: 1;
+  color: currentColor;
+  animation: memRise 2.4s ease-in-out infinite;
+}
+.mem_zzz[data-gem-zzz] i { color: #b4c8ff; }
+.mem_zzz[data-blue-zzz] i { color: #a8c5ff; }
+.mem_zzz i:nth-child(1) { font-size: 8px; left: 0; bottom: 0; animation-delay: 0s; }
+.mem_zzz i:nth-child(2) { font-size: 8px; left: 6px; bottom: 4px; animation-delay: .3s; }
+.mem_zzz i:nth-child(3) { font-size: 9.5px; left: 12.5px; bottom: 8px; animation-delay: .6s; }
+
+@keyframes memWag {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  50% { transform: rotate(-6deg) translateY(-1.2px); }
+}
+@keyframes memRise {
+  0% { opacity: 0; transform: translate(0, 0); }
+  25% { opacity: 0.95; }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(3.5px, -3.5px); }
+}
+
+/* Featherlight Frosted Sleep-Talk Whisper Bubble */
+.dream-whisper {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 220;
+  max-width: min(350px, calc(100vw - 36px));
+  padding: 16px 22px 14px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(242, 238, 255, 0.14) 0%, rgba(182, 198, 248, 0.08) 100%);
+  border: 1px solid rgba(238, 232, 255, 0.26);
+  box-shadow:
+    0 22px 54px rgba(4, 5, 18, 0.56),
+    0 0 36px rgba(190, 182, 242, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
+  pointer-events: none;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, -100%) translateY(8px) scale(0.90);
+  transition:
+    opacity .28s cubic-bezier(.2, .9, .3, 1),
+    transform .32s cubic-bezier(.2, .9, .3, 1);
+  visibility: hidden;
+}
+.dream-whisper[data-visible="true"] {
+  opacity: 1;
+  transform: translate(-50%, -100%) translateY(0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+}
+.dream-whisper[data-below="true"] {
+  transform: translate(-50%, 0%) translateY(-8px) scale(0.90);
+}
+.dream-whisper[data-visible="true"][data-below="true"] {
+  transform: translate(-50%, 0%) translateY(0) scale(1);
+}
+.dream-whisper[data-below="true"] .whisper-tail {
+  bottom: auto;
+  top: -9px;
+  transform: translateX(-50%) scaleY(-1);
+}
+.whisper-quote {
+  margin: 0 0 13px;
+  font-size: 14px;
+  line-height: 1.62;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: rgba(250, 249, 255, 0.95);
+  text-shadow: 0 1px 12px rgba(176, 168, 236, 0.25);
+  cursor: pointer;
+}
+.whisper-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.whisper-chip {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  color: rgba(242, 242, 255, 0.92);
+  border-radius: 999px;
+  padding: 5px 13px;
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .14s ease;
+}
+.whisper-chip:hover {
+  background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+}
+.whisper-chip:active { transform: scale(0.96); }
+.whisper-chip[data-copied="true"] {
+  background: rgba(110, 231, 183, 0.20);
+  border-color: rgba(110, 231, 183, 0.50);
+  color: #a7f3d0;
+}
+.whisper-tail {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 0%, rgba(226, 220, 248, 0.38) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+/* Featherlight Official Product Overview Sheet (visionOS Spatial Glass) */
+.site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: rgba(4, 5, 15, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .28s ease, visibility .28s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.site-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.site-sheet {
+  width: min(540px, 100%);
+  padding: 28px 30px 24px;
+  border-radius: 30px;
+  background: linear-gradient(155deg, rgba(242, 238, 255, 0.13) 0%, rgba(152, 168, 236, 0.06) 100%);
+  border: 1px solid rgba(238, 232, 255, 0.24);
+  box-shadow:
+    0 28px 70px rgba(2, 3, 14, 0.68),
+    0 0 48px rgba(182, 168, 246, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(36px) saturate(155%);
+  -webkit-backdrop-filter: blur(36px) saturate(155%);
+  color: rgba(246, 247, 255, 0.95);
+  transform: translateY(12px) scale(0.96);
+  transition: transform .32s cubic-bezier(.2, .9, .3, 1);
+  position: relative;
+}
+.site-backdrop[data-open="true"] .site-sheet {
+  transform: translateY(0) scale(1);
+}
+.sheet-close {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(226, 232, 255, 0.78);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .18s ease;
+}
+.sheet-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+.sheet-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(206, 196, 252, 0.72);
+  margin: 0 0 8px;
+}
+.sheet-title {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+  color: #f8f9ff;
+}
+.sheet-lead {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: rgba(224, 228, 248, 0.82);
+  margin: 0 0 18px;
+}
+.sheet-cmd-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 16px;
+  background: rgba(7, 9, 24, 0.56);
+  border: 1px solid rgba(204, 212, 255, 0.18);
+  margin-bottom: 16px;
+}
+.sheet-cmd-code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #e4ecff;
+  white-space: nowrap;
+  overflow-x: auto;
+  user-select: all;
+}
+.sheet-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.sheet-pillar {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.sheet-pillar-t {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(244, 242, 255, 0.94);
+  margin: 0 0 4px;
+}
+.sheet-pillar-d {
+  font-size: 11px;
+  line-height: 1.48;
+  color: rgba(204, 212, 242, 0.70);
+  margin: 0;
+}
+.sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.sheet-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sheet-legal {
+  font-size: 10.5px;
+  color: rgba(196, 202, 232, 0.48);
+  letter-spacing: 0.02em;
+}
+@media (max-width: 600px) {
+  .sheet-pillars { grid-template-columns: 1fr; }
+  .site-sheet { padding: 22px 20px 18px; }
+}
+
+/* Corner Whispers */
+.hud-corner-left {
+  position: fixed;
+  bottom: 22px;
+  left: 30px;
+  z-index: 160;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: rgba(208, 210, 234, 0.40);
+  pointer-events: none;
+}
+.hud-corner-right {
+  position: fixed;
+  bottom: 20px;
+  right: 30px;
+  z-index: 160;
+  pointer-events: auto;
+}
+.reset-view-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(208, 210, 234, 0.46);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.reset-view-btn:hover {
+  color: rgba(245, 245, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 680px) {
+  .hud-top { top: 14px; left: 14px; right: 14px; }
+  .hud-brand-name { font-size: 12.5px; letter-spacing: 0.16em; }
+  .hud-brand-ver { display: none; }
+  .hud-controls { gap: 5px; }
+  .ghost-pill { padding: 5px 9px; font-size: 11px; }
+  .sleeper-pill { padding: 10px 16px 10px 13px; }
+  .mem_sleep { font-size: 13.5px; gap: 7px; }
+  .hud-corner-left { left: 16px; bottom: 15px; font-size: 10.5px; }
+  .hud-corner-right { right: 16px; bottom: 14px; }
 }
 </style>
 </head>
 <body>
-<main aria-label="Somnia sleep indicator variants">
-  <header>
-    <h1 data-title>Somnia sleep indicators</h1>
-    <div class="controls">
-      <label><span data-client-label>Client</span>
-        <select id="client">
-          <option value="all" data-all>Compare all</option>
-          <option value="deepseek">DeepSeek Harness</option>
-          <option value="universal">Universal</option>
-          <option value="codex">Codex CLI</option>
-          <option value="claude">Claude Code</option>
-          <option value="antigravity">Antigravity CLI</option>
-          <optgroup id="mcp-clients" label="MCP memory clients">
-            <option value="mcp">Other MCP clients</option>
-            <option value="claude-desktop">Claude Desktop</option>
-            <option value="gemini">Gemini CLI</option>
-            <option value="cursor">Cursor</option>
-            <option value="windsurf">Windsurf</option>
-          </optgroup>
-        </select>
-      </label>
-      <a id="language" href="#zh" lang="zh-CN">简体中文</a>
-      <a data-install href="https://github.com/Cliping2077/somnia">Get Somnia</a>
+<canvas id="cosmos-ambient-canvas" aria-hidden="true"></canvas>
+<canvas id="sky-back-canvas" aria-label="Interactive 3D Gossamer Galaxy"></canvas>
+<canvas id="sky-front-canvas" aria-hidden="true"></canvas>
+<canvas id="wake-front-canvas" aria-hidden="true"></canvas>
+
+<header class="hud-top">
+  <a class="hud-brand" href="https://github.com/Cliping2077/somnia" target="_blank" rel="noopener noreferrer">
+    <span class="hud-brand-name">Somnia</span>
+    <span class="hud-brand-ver">1.3</span>
+  </a>
+  <div class="hud-controls">
+    <button type="button" id="about-btn" class="ghost-pill">Overview</button>
+    <button type="button" id="sound-btn" class="ghost-pill" data-muted="false">✦ Mallets</button>
+    <button type="button" id="lang-btn" class="ghost-pill">中文</button>
+    <a href="https://github.com/Cliping2077/somnia" target="_blank" rel="noopener noreferrer" class="ghost-pill">GitHub ↗</a>
+  </div>
+</header>
+
+<div class="sleeper-pill" data-idx="0" data-key="claude">
+  <div class="mem_sleep" data-host="claude" role="status">
+    <svg class="clawd_icon" data-clawd-root="1" viewBox="1.5 2 37 32.5" shape-rendering="crispEdges" aria-hidden="true">
+      <g fill="#df8057">
+        <rect x="8" y="30" width="2" height="4"/><rect x="12" y="30" width="2" height="4"/>
+        <rect x="20" y="30" width="2" height="4"/><rect x="24" y="30" width="2" height="4"/>
+      </g>
+      <rect data-clawd-torso="1" x="6" y="16" width="22" height="14" fill="#df8057"/>
+      <g data-clawd-arms-eyes="1">
+        <rect x="2" y="22" width="4" height="4" fill="#df8057"/><rect x="28" y="22" width="4" height="4" fill="#df8057"/>
+        <rect x="9" y="20" width="5" height="2" fill="#2a1810"/><rect x="20" y="20" width="5" height="2" fill="#2a1810"/>
+      </g>
+      <g data-clawd-cap="1">
+        <rect x="4" y="13" width="26" height="3" fill="#f7f5ee"/>
+        <rect x="4" y="15" width="2" height="1" fill="#e4e0d4"/><rect x="28" y="15" width="2" height="1" fill="#e4e0d4"/>
+        <rect x="6" y="11" width="22" height="2" fill="#9e91cb"/><rect x="8" y="9" width="22" height="2" fill="#9e91cb"/>
+        <rect x="10" y="7" width="22" height="2" fill="#9e91cb"/><rect x="14" y="5" width="16" height="2" fill="#9e91cb"/>
+        <rect x="18" y="3" width="10" height="2" fill="#9e91cb"/><rect x="28" y="5" width="4" height="2" fill="#8878be"/>
+        <rect x="30" y="7" width="4" height="2" fill="#8878be"/><rect x="32" y="9" width="4" height="2" fill="#8878be"/>
+        <rect x="32" y="11" width="4" height="2" fill="#8878be"/><rect x="34" y="13" width="2" height="2" fill="#8878be"/>
+        <rect x="21" y="5" width="1" height="3" fill="#facc15"/><rect x="20" y="6" width="3" height="1" fill="#facc15"/>
+        <rect x="12" y="9" width="1" height="3" fill="#facc15"/><rect x="11" y="10" width="3" height="1" fill="#facc15"/>
+        <rect x="25" y="10" width="1" height="1" fill="#facc15"/><rect x="17" y="11" width="1" height="1" fill="#facc15"/>
+        <g data-clawd-tassel="1">
+          <rect x="35" y="15" width="1" height="1" fill="#facc15"/><rect x="34" y="16" width="3" height="1" fill="#facc15"/>
+          <rect x="33" y="17" width="5" height="1" fill="#facc15"/><rect x="35" y="17" width="1" height="1" fill="#fef9c3"/>
+          <rect x="34" y="18" width="3" height="1" fill="#facc15"/><rect x="35" y="19" width="1" height="1" fill="#facc15"/>
+        </g>
+      </g>
+      <g data-snot="0" style="display:none"><g fill="#e0f5ff" fill-opacity="0.62"><rect x="18" y="24" width="1" height="1"/></g><g fill="#56b2f5" fill-opacity="0.95"><rect x="17" y="24" width="1" height="1"/><rect x="19" y="24" width="1" height="1"/><rect x="18" y="25" width="1" height="1"/></g><g fill="#ffffff"><rect x="18" y="23" width="1" height="1"/></g></g>
+      <g data-snot="1" style="display:none"><g fill="#e0f5ff" fill-opacity="0.62"><rect x="19" y="24" width="1" height="1"/><rect x="20" y="24" width="1" height="1"/><rect x="18" y="25" width="1" height="1"/><rect x="19" y="25" width="1" height="1"/><rect x="20" y="25" width="1" height="1"/><rect x="18" y="26" width="1" height="1"/><rect x="19" y="26" width="1" height="1"/><rect x="20" y="26" width="1" height="1"/></g><g fill="#56b2f5" fill-opacity="0.95"><rect x="18" y="23" width="1" height="1"/><rect x="19" y="23" width="1" height="1"/><rect x="20" y="23" width="1" height="1"/><rect x="17" y="24" width="1" height="1"/><rect x="21" y="24" width="1" height="1"/><rect x="17" y="25" width="1" height="1"/><rect x="21" y="25" width="1" height="1"/><rect x="17" y="26" width="1" height="1"/><rect x="21" y="26" width="1" height="1"/><rect x="18" y="27" width="1" height="1"/><rect x="19" y="27" width="1" height="1"/><rect x="20" y="27" width="1" height="1"/></g><g fill="#ffffff"><rect x="18" y="24" width="1" height="1"/></g></g>
+      <g data-snot="2"><g fill="#e0f5ff" fill-opacity="0.62"><rect x="19" y="24" width="1" height="1"/><rect x="20" y="24" width="1" height="1"/><rect x="18" y="25" width="1" height="1"/><rect x="19" y="25" width="1" height="1"/><rect x="20" y="25" width="1" height="1"/><rect x="21" y="25" width="1" height="1"/><rect x="17" y="26" width="1" height="1"/><rect x="18" y="26" width="1" height="1"/><rect x="19" y="26" width="1" height="1"/><rect x="20" y="26" width="1" height="1"/><rect x="21" y="26" width="1" height="1"/><rect x="17" y="27" width="1" height="1"/><rect x="18" y="27" width="1" height="1"/><rect x="19" y="27" width="1" height="1"/><rect x="20" y="27" width="1" height="1"/><rect x="21" y="27" width="1" height="1"/><rect x="18" y="28" width="1" height="1"/><rect x="19" y="28" width="1" height="1"/><rect x="20" y="28" width="1" height="1"/></g><g fill="#56b2f5" fill-opacity="0.95"><rect x="18" y="23" width="1" height="1"/><rect x="19" y="23" width="1" height="1"/><rect x="20" y="23" width="1" height="1"/><rect x="17" y="24" width="1" height="1"/><rect x="21" y="24" width="1" height="1"/><rect x="16" y="25" width="1" height="1"/><rect x="22" y="25" width="1" height="1"/><rect x="16" y="26" width="1" height="1"/><rect x="22" y="26" width="1" height="1"/><rect x="16" y="27" width="1" height="1"/><rect x="22" y="27" width="1" height="1"/><rect x="17" y="28" width="1" height="1"/><rect x="21" y="28" width="1" height="1"/><rect x="18" y="29" width="1" height="1"/><rect x="19" y="29" width="1" height="1"/><rect x="20" y="29" width="1" height="1"/></g><g fill="#ffffff"><rect x="18" y="24" width="1" height="1"/><rect x="17" y="25" width="1" height="1"/></g></g>
+    </svg>
+    <span data-status="claude">Claude is sleeping · 42 minutes</span>
+    <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+  </div>
+</div>
+
+<div class="sleeper-pill" data-idx="1" data-key="deepseek">
+  <div class="mem_sleep" data-host="deepseek" role="status">
+    <svg class="mem_whale" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1.25"/>
+    </svg>
+    <span class="shimmer-single" data-status="deepseek">DeepSeek is sleeping · 42 minutes</span>
+    <span class="mem_zzz" data-blue-zzz="1" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+  </div>
+</div>
+
+<div class="sleeper-pill" data-idx="2" data-key="codex">
+  <div class="mem_sleep" data-host="codex" role="status">
+    <span class="codex_dot_ind" data-codex-dot="1" aria-hidden="true"></span>
+    <span data-status="codex">Codex is sleeping · 42 minutes</span>
+    <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+  </div>
+</div>
+
+<div class="sleeper-pill" data-idx="3" data-key="gemini">
+  <div class="mem_sleep" data-host="gemini" role="status">
+    <svg class="gemini_icon" viewBox="0 0 22 20" aria-hidden="true">
+      <circle data-gem="0" cx="4.4" cy="10" r="2.1" fill="currentColor"/>
+      <circle data-gem="1" cx="11.0" cy="10" r="2.1" fill="currentColor"/>
+      <circle data-gem="2" cx="17.6" cy="10" r="2.1" fill="currentColor"/>
+      <path data-gem-star="1" d="M11 1.8 C11.6 6.9 14.1 9.4 19.2 10 C14.1 10.6 11.6 13.1 11 18.2 C10.4 13.1 7.9 10.6 2.8 10 C7.9 9.4 10.4 6.9 11 1.8 Z" fill="#b4c8ff" opacity="0"/>
+    </svg>
+    <span data-status="gemini">Gemini is sleeping · 42 minutes</span>
+    <span class="mem_zzz" data-gem-zzz="1" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+  </div>
+</div>
+
+<div class="sleeper-pill" data-idx="4" data-key="universal">
+  <div class="mem_sleep" data-host="universal" role="status">
+    <svg class="mem_whale" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M12.9 10.65A5.5 5.5 0 0 1 5.35 3.1a5.5 5.5 0 1 0 7.55 7.55Z"/>
+    </svg>
+    <span class="shimmer-single" data-status="universal">Somnia is sleeping · 42 minutes</span>
+    <span class="mem_zzz" data-blue-zzz="1" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+  </div>
+</div>
+
+<!-- Poetic Sleep-Talk Cloud Bubble -->
+<aside class="dream-whisper" id="dream-whisper" data-visible="false" role="dialog" aria-modal="false">
+  <p class="whisper-quote" id="whisper-quote" title="Tap for another sleep murmur">“Mmm… snot bubble intact… locked your 2 a.m. vent in the drawer so screen-share stays safe…”</p>
+  <div class="whisper-actions">
+    <button type="button" class="whisper-chip" id="whisper-copy" data-copied="false">⎘ Copy npx install</button>
+    <a class="whisper-chip" id="whisper-zip" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip">↓ Offline .zip</a>
+  </div>
+  <span class="whisper-tail" aria-hidden="true"></span>
+</aside>
+
+<!-- Official Spatial Website Overview Sheet -->
+<div class="site-backdrop" id="site-backdrop" data-open="false" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="site-sheet">
+    <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">×</button>
+    <p class="sheet-eyebrow" id="sheet-eyebrow">SOMNIA · V1.3.0 · SLEEP-STAGE MEMORY</p>
+    <h1 class="sheet-title" id="sheet-title">Where AI memory grows while your agent sleeps.</h1>
+    <p class="sheet-lead" id="sheet-lead">After 10 minutes of idle time, Somnia quietly enters sleep inside your host’s native thinking slot—distilling scattered turns into scoped, quote-verified memories and waking with Instant Wake the instant you type.</p>
+    <div class="sheet-cmd-box">
+      <code class="sheet-cmd-code" id="sheet-cmd-code">npx github:Cliping2077/somnia install</code>
+      <button type="button" class="whisper-chip" id="sheet-copy-btn" data-copied="false">⎘ Copy</button>
     </div>
-  </header>
-  <section data-variant="deepseek" aria-labelledby="deepseek-heading">
-    <h2 id="deepseek-heading">DeepSeek Harness</h2>
-    <div class="sample">
-      <div class="mem_sleep" role="status">
-        <!-- Whale-tail path copyright (c) 2026 DeepSeek. MIT attribution in docs/adoption/memory.md. -->
-        <svg class="mem_whale" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1.2" />
-        </svg>
-        <span class="mem_shimmer">
-          <span class="mem_shimmer_content">
-            <span class="mem_shimmer_text" data-visible-status>DeepSeek is sleeping · 42 minutes</span>
-          </span>
-          <span class="mem_shimmer_decoration" aria-hidden="true" inert>
-            <span class="mem_shimmer_sweep">
-              <span class="mem_shimmer_content mem_shimmer_highlight">
-                <span class="mem_shimmer_text" data-shimmer-text="DeepSeek is sleeping · 42 minutes"></span>
-              </span>
-            </span>
-          </span>
-        </span>
-        <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+    <div class="sheet-pillars">
+      <div class="sheet-pillar">
+        <p class="sheet-pillar-t" id="p1-t">Instant Wake</p>
+        <p class="sheet-pillar-d" id="p1-d">Zero-residue instant yield the moment any key or prompt arrives.</p>
+      </div>
+      <div class="sheet-pillar">
+        <p class="sheet-pillar-t" id="p2-t">Scoped Niches</p>
+        <p class="sheet-pillar-d" id="p2-d">Shared engineering rules, sealed private chats—never cross-polluted.</p>
+      </div>
+      <div class="sheet-pillar">
+        <p class="sheet-pillar-t" id="p3-t">Dream Journal</p>
+        <p class="sheet-pillar-d" id="p3-d">Every memory carries source quotes, sharing controls &amp; 1-click rollback.</p>
       </div>
     </div>
-  </section>
-  <section data-variant="universal" aria-labelledby="universal-heading">
-    <h2 id="universal-heading">Universal</h2>
-    <div class="sample">
-      <div class="mem_sleep" role="status">
-        <span class="mem_whale generic_moon" aria-hidden="true"></span>
-        <span class="mem_shimmer">
-          <span class="mem_shimmer_content">
-            <span class="mem_shimmer_text" data-visible-status>Somnia is sleeping · 42 minutes</span>
-          </span>
-          <span class="mem_shimmer_decoration" aria-hidden="true" inert>
-            <span class="mem_shimmer_sweep">
-              <span class="mem_shimmer_content mem_shimmer_highlight">
-                <span class="mem_shimmer_text" data-shimmer-text="Somnia is sleeping · 42 minutes"></span>
-              </span>
-            </span>
-          </span>
-        </span>
-        <span class="mem_zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
+    <div class="sheet-footer">
+      <div class="sheet-links">
+        <a class="whisper-chip" id="sheet-dl-multi" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip">↓ Multi-Client .zip</a>
+        <a class="whisper-chip" id="sheet-dl-dsh" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip">↓ DeepSeek DSH .zip</a>
       </div>
+      <span class="sheet-legal" id="sheet-legal">© 2026 Jiahong Chen (@Cliping2077) · MPL-2.0 Core / MIT Adapters</span>
     </div>
-  </section>
-  <section data-variant="codex" aria-labelledby="codex-heading">
-    <h2 id="codex-heading">Codex CLI</h2>
-    <div class="terminal"><span class="dot" aria-hidden="true">●</span> <span data-visible-status>Codex is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
-    <p class="note" data-note>Preview of the optional CLI status provider.</p>
-  </section>
-  <section data-variant="claude" aria-labelledby="claude-heading">
-    <h2 id="claude-heading">Claude Code</h2>
-    <div class="terminal"><span class="night" aria-hidden="true">◢◣✦▛█▜</span> <span data-visible-status>Claude is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
-    <p class="note" data-note>Preview of the optional terminal status command.</p>
-  </section>
-  <section data-variant="antigravity" aria-labelledby="antigravity-heading">
-    <h2 id="antigravity-heading">Antigravity CLI</h2>
-    <div class="terminal"><span class="spark" aria-hidden="true">✦</span> <span data-visible-status>Gemini is sleeping · 42 minutes</span> <i aria-hidden="true">zzz</i></div>
-    <p class="note" data-note>Preview of the optional Antigravity terminal status command.</p>
-  </section>
-  <section data-variant="mcp" aria-labelledby="mcp-heading">
-    <h2 id="mcp-heading">Other MCP clients</h2>
-    <div class="terminal"><code>memory</code><span data-visible-status>Local MCP tool</span></div>
-    <p class="note" data-note>Gemini CLI, Claude Desktop, Cursor and Windsurf use the memory tool. For a visual-only browser overlay, see Universal.</p>
-  </section>
-</main>
+  </div>
+</div>
+
+<div class="hud-corner-left" id="hud-hint">Drag for star trails · Double-tap a sleeper</div>
+<div class="hud-corner-right">
+  <button type="button" class="reset-view-btn" id="reset-btn">Center</button>
+</div>
+
 <script>
-  const copy = {
-    en: {
-      lang: 'en',
-      title: 'Somnia sleep indicators',
-      description: 'Compare live samples of Somnia’s sleep indicators and memory tools by client.',
-      mainLabel: 'Somnia sleep indicator variants',
-      clientLabel: 'Client', all: 'Compare all', language: '简体中文', nextLang: 'zh', install: 'Get Somnia',
-      mcpGroup: 'MCP memory clients', mcpNote: 'Uses the memory tool through a local MCP connection.',
-      deepseek: { heading: 'DeepSeek Harness', status: 'DeepSeek is sleeping · 42 minutes' },
-      universal: { heading: 'Universal', status: 'Somnia is sleeping · 42 minutes' },
-      codex: { heading: 'Codex CLI', status: 'Codex is sleeping · 42 minutes', note: 'Preview of the optional CLI status provider.' },
-      claude: { heading: 'Claude Code', status: 'Claude is sleeping · 42 minutes', note: 'Preview of the optional terminal status command.' },
-      antigravity: { heading: 'Antigravity CLI', status: 'Gemini is sleeping · 42 minutes', note: 'Preview of the optional Antigravity terminal status command.' },
-      mcp: { heading: 'Other MCP clients', status: 'Local MCP tool', note: 'Gemini CLI, Claude Desktop, Cursor and Windsurf use the memory tool. For a visual-only browser overlay, see Universal.' },
-    },
+(() => {
+  const DSH_ZIP = 'https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip'
+  const MULTI_ZIP = 'https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip'
+
+  const I18N = {
     zh: {
-      lang: 'zh-CN',
-      title: 'Somnia 睡眠指示器',
-      description: '按客户端切换，比较 Somnia 的睡眠动效和记忆工具。',
-      mainLabel: 'Somnia 睡眠指示器示例',
-      clientLabel: '客户端', all: '对比全部', language: 'English', nextLang: 'en', install: '安装 Somnia',
-      mcpGroup: 'MCP 记忆客户端', mcpNote: '通过本地 MCP 连接使用记忆工具。',
-      deepseek: { heading: 'DeepSeek Harness 版', status: 'deepseek 正在睡眠，已睡 42 分钟' },
-      universal: { heading: '通用版', status: 'Somnia 正在睡眠，已睡 42 分钟' },
-      codex: { heading: 'Codex CLI', status: 'Codex 正在睡眠，已睡 42 分钟', note: '可选 CLI 状态栏效果预览。' },
-      claude: { heading: 'Claude Code', status: 'Claude 正在睡眠，已睡 42 分钟', note: '可选终端状态栏命令效果预览。' },
-      antigravity: { heading: 'Antigravity CLI', status: 'Gemini 正在睡眠，已睡 42 分钟', note: '可选 Antigravity 终端状态栏命令效果预览。' },
-      mcp: { heading: '其他 MCP 客户端', status: '本地 MCP 记忆工具', note: 'Gemini CLI、Claude Desktop、Cursor 和 Windsurf 可用记忆工具。浏览器仅显示睡眠动效，见通用版。' },
+      htmlLang: 'zh-CN',
+      title: 'Somnia — AI 睡眠期长期记忆系统',
+      aboutBtn: '安装 · 概览',
+      sheetEyebrow: 'SOMNIA · V1.3.0 · 睡眠期长期记忆官网',
+      sheetTitle: 'AI 安静入睡时，记忆才真正开始生长。',
+      sheetLead: '闲置 10 分钟后在 Claude、DeepSeek、Codex、Gemini 与 MCP 原生思考位轻声入睡，把散乱对话去噪蒸馏为带原文出处的分舱记忆；一敲键盘即刻秒醒（Instant Wake）。',
+      sheetCopy: '⎘ 复制',
+      sheetCopied: '✓ 已复制',
+      p1t: '即刻秒醒（Instant Wake）',
+      p1d: '敲击键盘瞬间让位，绝不拖慢正常推理响应。',
+      p2t: '同库分舱隔离',
+      p2d: '工程规范跨端互通，深夜私聊严密锁舱不串味。',
+      p3t: '《梦境手账》',
+      p3d: '保留原文引证，随时开关共享或回滚快照。',
+      dlMulti: '↓ 多端离线包 .zip',
+      dlDsh: '↓ DSH 插件包 .zip',
+      legal: '© 2026 Jiahong Chen (@Cliping2077) · 核心 MPL-2.0 / 适配 MIT',
+      langBtn: 'EN',
+      soundOn: '✦ 梦槌',
+      soundOff: '✧ 静谧',
+      hint: '漫游拖拽唤起星轨 · 双击听梦话',
+      reset: '归位',
+      copy: '⎘ 复制安装命令',
+      copied: '✓ 已收入剪贴板',
+      zipDsh: '↓ DSH 插件包',
+      zipMulti: '↓ 离线包 .zip',
+      quoteTip: '点一下换一句梦话',
+      items: [
+        {
+          key: 'claude',
+          status: 'Claude 正在睡眠，已睡 42 分钟',
+          dreams: [
+            '“唔…鼻涕泡没破…半夜吐槽那句帮你锁死在抽屉里了，明天投屏放心…”',
+            '“别再改第 18 版缩进了…我梦里刚把你的代码洁癖叠得整整齐齐…”',
+            '“睡帽借我再戴五分钟…你一敲键盘我保证立刻睁眼…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host claude',
+          isDsh: false,
+        },
+        {
+          key: 'deepseek',
+          status: 'deepseek 正在睡眠，已睡 42 分钟',
+          dreams: [
+            '“咕噜…刚潜到海底把半年前作废的旧接口扔掉了，明天能省六成力气…”',
+            '“尾巴还在动呢…只是把今天聊乱的上下文慢慢筛成珍珠…”',
+            '“这片深海真安静…重要的原话我都夹好书签了…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host dsh',
+          isDsh: true,
+        },
+        {
+          key: 'codex',
+          status: 'Codex 正在睡眠，已睡 42 分钟',
+          dreams: [
+            '“嗯…单测全绿…这项目的规矩已经跟隔壁对齐了，再眯会儿…”',
+            '“没有跑挂的脚本…连回滚快照都替你垫在枕头底下了…”',
+            '“呼吸灯慢下来不是偷懒…是在帮你想清楚哪条指令值得留…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host codex',
+          isDsh: false,
+        },
+        {
+          key: 'gemini',
+          status: 'Gemini 正在睡眠，已睡 42 分钟',
+          dreams: [
+            '“三颗小点刚聚成第 42 颗星星…你一开口我就散回思考态…”',
+            '“刚把白天零碎的灵感串成星座了…醒来就不用你重讲一遍啦…”',
+            '“夜风好轻…工程笔记分好家了，闲聊一个字都没漏出去…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host gemini',
+          isDsh: false,
+        },
+        {
+          key: 'universal',
+          status: 'Somnia 正在睡眠，已睡 42 分钟',
+          dreams: [
+            '“嘘…凌晨三点电脑早关机断气了，趁你倒水眯十分钟才叫真睡觉呀…”',
+            '“不管你明天换哪家客户端开工…推开门我都在老地方等你…”',
+            '“不用喂我吃沉甸甸的向量库…轻装睡一觉就什么都记住了…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install',
+          isDsh: false,
+        },
+      ],
+    },
+    en: {
+      htmlLang: 'en',
+      title: 'Somnia — Sleep-Stage Memory for AI Agents',
+      aboutBtn: 'Overview',
+      sheetEyebrow: 'SOMNIA · V1.3.0 · SLEEP-STAGE MEMORY',
+      sheetTitle: 'Where AI memory grows while your agent sleeps.',
+      sheetLead: 'After 10 minutes idle, Somnia rests inside Claude, DeepSeek, Codex, Gemini & MCP native thinking slots—distilling sessions into scoped, cited memories with Instant Wake.',
+      sheetCopy: '⎘ Copy',
+      sheetCopied: '✓ Copied',
+      p1t: 'Instant Wake',
+      p1d: 'Zero-residue instant yield the moment any key or prompt arrives.',
+      p2t: 'Scoped Niches',
+      p2d: 'Shared engineering rules, sealed private chats—never cross-polluted.',
+      p3t: 'Dream Journal',
+      p3d: 'Every memory carries source quotes, sharing controls & 1-click rollback.',
+      dlMulti: '↓ Multi-Client .zip',
+      dlDsh: '↓ DeepSeek DSH .zip',
+      legal: '© 2026 Jiahong Chen (@Cliping2077) · MPL-2.0 Core / MIT Adapters',
+      langBtn: '中文',
+      soundOn: '✦ Mallets',
+      soundOff: '✧ Quiet',
+      hint: 'Drag for star trails · Double-tap a sleeper',
+      reset: 'Center',
+      copy: '⎘ Copy npx install',
+      copied: '✓ Copied to clipboard',
+      zipDsh: '↓ DSH bundle .zip',
+      zipMulti: '↓ Offline .zip',
+      quoteTip: 'Tap for another sleep murmur',
+      items: [
+        {
+          key: 'claude',
+          status: 'Claude is sleeping · 42 minutes',
+          dreams: [
+            '“Mmm… snot bubble intact… locked your 2 a.m. vent in the drawer so screen-share stays safe…”',
+            '“No more indent wars… just folded all your repo rules neatly under my nightcap…”',
+            '“Five more minutes… touch a single key and I’ll wake the instant you breathe…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host claude',
+          isDsh: false,
+        },
+        {
+          key: 'deepseek',
+          status: 'DeepSeek is sleeping · 42 minutes',
+          dreams: [
+            '“Bloop… just swept out that dead API spec from six months ago… sixty percent lighter now…”',
+            '“Tail still swaying… distilling today’s noisy thread into cited pearls…”',
+            '“Deep water’s quiet tonight… every quote verified before I drift deeper…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host dsh',
+          isDsh: true,
+        },
+        {
+          key: 'codex',
+          status: 'Codex is sleeping · 42 minutes',
+          dreams: [
+            '“Zzz… tests green… synced your workspace conventions across the hall… resting my cursor…”',
+            '“Tucked a clean rollback snapshot under the pillow just in case…”',
+            '“Not idle—just rehearsing tomorrow’s context so we skip the small talk…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host codex',
+          isDsh: false,
+        },
+        {
+          key: 'gemini',
+          status: 'Gemini is sleeping · 42 minutes',
+          dreams: [
+            '“Three little dots just curled into star forty-two… whisper anything and I’ll bloom awake…”',
+            '“Threaded your scattered notes into constellations… you won’t have to repeat yourself tomorrow…”',
+            '“Work rules shared, late-night thoughts sealed… sleeping light…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install --host gemini',
+          isDsh: false,
+        },
+        {
+          key: 'universal',
+          status: 'Somnia is sleeping · 42 minutes',
+          dreams: [
+            '“Shh… laptops are dead shut at 3 a.m.—napping while you grab water is how real minds rest…”',
+            '“Switch tools whenever you like… I’ll remember who you are in the morning…”',
+            '“No heavy vector databases in my dreams… travelling light tonight…”',
+          ],
+          cmd: 'npx github:Cliping2077/somnia install',
+          isDsh: false,
+        },
+      ],
     },
   }
 
-  const main = document.querySelector('main')
-  const client = document.getElementById('client')
-  const language = document.getElementById('language')
-  const variants = [...main.querySelectorAll('[data-variant]')]
-  const mcpClients = document.getElementById('mcp-clients')
-  const clients = new Set([...client.options].map((option) => option.value))
-  const individualMcp = new Map([...mcpClients.querySelectorAll('option')].slice(1).map((option) => [option.value, option.textContent]))
-  function updatePreview() {
-    const [lang, selection] = location.hash.slice(1).split(':')
-    const locale = lang === 'zh' ? copy.zh : copy.en
-    const selected = clients.has(selection) ? selection : 'all'
-    client.value = selected
-    document.documentElement.lang = locale.lang
-    document.title = locale.title
-    document.querySelector('meta[name="description"]').content = locale.description
-    main.setAttribute('aria-label', locale.mainLabel)
-    main.querySelector('[data-title]').textContent = locale.title
-    main.querySelector('[data-client-label]').textContent = locale.clientLabel
-    main.querySelector('[data-all]').textContent = locale.all
-    main.querySelector('[data-install]').textContent = locale.install
-    mcpClients.label = locale.mcpGroup
-    client.querySelector('option[value="universal"]').textContent = locale.universal.heading
-    client.querySelector('option[value="mcp"]').textContent = locale.mcp.heading
-    language.textContent = locale.language
-    language.lang = locale.nextLang === 'zh' ? 'zh-CN' : 'en'
-    language.href = '#' + locale.nextLang + ':' + selected
+  const ALIAS_MAP = {
+    claude: 0, 'claude-desktop': 0,
+    deepseek: 1, dsh: 1,
+    codex: 2,
+    gemini: 3, antigravity: 3,
+    universal: 4, cursor: 4, windsurf: 4, mcp: 4,
+  }
 
-    const shown = individualMcp.has(selected) ? 'mcp' : selected
-    for (const variant of variants) {
-      const key = variant.dataset.variant
-      const text = locale[key]
-      const individual = key === 'mcp' && individualMcp.get(selected)
-      variant.hidden = selected !== 'all' && key !== shown
-      variant.querySelector('h2').textContent = individual || text.heading
-      variant.querySelector('[data-visible-status]').textContent = text.status
-      const shimmer = variant.querySelector('[data-shimmer-text]')
-      if (shimmer) shimmer.dataset.shimmerText = text.status
-      const note = variant.querySelector('[data-note]')
-      if (note) note.textContent = individual ? locale.mcpNote : text.note
+  // Compact, well-proportioned 3D card Z-distribution + 100% unrestricted 360° free 3D tumbling!
+  const UNIFIED_ORBIT_SPEED = 0.0130
+  const PITCH_REST = 0.46
+  const PLANET_ORBITS = [
+    { rx: 1.56, rz: 1.24, yBias: -0.11, tiltX:  0.10, tiltZ: -0.04, phase:  1.55, libration: 0.030, rim: [238, 214, 228], baseNote: 2 }, // 0: Claude (front-lower)
+    { rx: 2.04, rz: 1.44, yBias: -0.02, tiltX: -0.08, tiltZ:  0.07, phase:  0.24, libration: 0.034, rim: [186, 222, 246], baseNote: 4 }, // 1: DeepSeek (right)
+    { rx: 1.96, rz: 1.38, yBias:  0.13, tiltX:  0.12, tiltZ: -0.07, phase: -0.84, libration: 0.030, rim: [212, 206, 246], baseNote: 6 }, // 2: Codex (upper-right)
+    { rx: 1.94, rz: 1.38, yBias:  0.11, tiltX: -0.12, tiltZ:  0.07, phase: -2.32, libration: 0.034, rim: [192, 212, 248], baseNote: 7 }, // 3: Gemini (upper-left)
+    { rx: 2.06, rz: 1.46, yBias: -0.05, tiltX:  0.08, tiltZ:  0.08, phase:  2.82, libration: 0.030, rim: [226, 204, 244], baseNote: 0 }, // 4: Somnia (left)
+  ]
+  const coords = PLANET_ORBITS.map(() => ({ x: 0, y: 0, scale: 1 }))
+
+  function shortestAngleDelta(fromRad, toRad) {
+    let d = (toRad - fromRad) % (Math.PI * 2)
+    if (d > Math.PI) d -= Math.PI * 2
+    if (d < -Math.PI) d += Math.PI * 2
+    return d
+  }
+
+  const GALAXY_ROLL = -0.145
+
+  function detectPreferredLang() {
+    try {
+      const list = (navigator.languages && navigator.languages.length)
+        ? navigator.languages
+        : [navigator.language || navigator.userLanguage || '']
+      for (let i = 0; i < list.length; i++) {
+        const code = String(list[i] || '').trim().toLowerCase()
+        if (!code) continue
+        return code.startsWith('zh') ? 'zh' : 'en'
+      }
+    } catch (_) {}
+    return 'en'
+  }
+
+  let lang = detectPreferredLang()
+  let soundOn = true
+  let openIdx = -1
+  let dreamLineCursor = [0, 0, 0, 0, 0]
+  let copyTimer = null
+  let ringBadgeTimer = null
+
+  let rotYaw = 0.0
+  let rotPitch = PITCH_REST
+  let velYaw = 0.00036
+  let velPitch = 0.0
+  let targetFocusYaw = null
+  let targetFocusPitch = null
+  let camZoom = 1.0
+  let targetZoom = 1.0
+  let accumDragArc = 0
+  let noteCursor = 0
+
+  // Smooth rotational lag trackers for silky 3D curved star-trails when dragging!
+  let trailYaw = 0.0
+  let trailPitch = PITCH_REST
+  let trailBoost = 0.0
+  let constellationPulseBoost = 0.0
+
+  let mouseX = 0, mouseY = 0, smoothMX = 0, smoothMY = 0
+  let isPointerDown = false, pointerMoved = false, downPX = 0, downPY = 0, lastPX = 0, lastPY = 0
+  let lastFrameMs = 0
+  // Viscous underwater spring state per capsule so anti-overlap & bubble-parting glide slowly & weightlessly!
+  const pillSpring = PLANET_ORBITS.map(() => ({
+    ox: 0, oy: 0, vx: 0, vy: 0,
+    focus: 0, focusVel: 0,
+    tiltDeg: 0, contactGlow: 0,
+  }))
+
+  const ambientCanvas = document.getElementById('cosmos-ambient-canvas')
+  const ambientCtx = ambientCanvas.getContext('2d')
+  const backCanvas = document.getElementById('sky-back-canvas')
+  const frontCanvas = document.getElementById('sky-front-canvas')
+  const wakeFrontCanvas = document.getElementById('wake-front-canvas')
+  const wakeCtx = wakeFrontCanvas.getContext('2d')
+
+  const pillEls = [...document.querySelectorAll('.sleeper-pill')]
+  const whisperEl = document.getElementById('dream-whisper')
+  const whisperQuote = document.getElementById('whisper-quote')
+  const whisperCopy = document.getElementById('whisper-copy')
+  const whisperZip = document.getElementById('whisper-zip')
+  const aboutBtn = document.getElementById('about-btn')
+  const siteBackdrop = document.getElementById('site-backdrop')
+  const sheetClose = document.getElementById('sheet-close')
+  const sheetEyebrow = document.getElementById('sheet-eyebrow')
+  const sheetTitle = document.getElementById('sheet-title')
+  const sheetLead = document.getElementById('sheet-lead')
+  const sheetCopyBtn = document.getElementById('sheet-copy-btn')
+  const sheetDlMulti = document.getElementById('sheet-dl-multi')
+  const sheetDlDsh = document.getElementById('sheet-dl-dsh')
+  const sheetLegal = document.getElementById('sheet-legal')
+  const p1t = document.getElementById('p1-t'), p1d = document.getElementById('p1-d')
+  const p2t = document.getElementById('p2-t'), p2d = document.getElementById('p2-d')
+  const p3t = document.getElementById('p3-t'), p3d = document.getElementById('p3-d')
+  let sheetCopyTimer = null
+  const langBtn = document.getElementById('lang-btn')
+  const soundBtn = document.getElementById('sound-btn')
+  const hudHint = document.getElementById('hud-hint')
+  const resetBtn = document.getElementById('reset-btn')
+
+  // ============================================================================
+  // Somnia · Dream Mallets (80% Warm Rosewood Marimba + 20% Ethereal Vibraphone)
+  // + True Velvet Starlight Convolver Reverb + Strict Trigger Throttling & Voice Cap
+  // ============================================================================
+  let audioCtx = null
+  let dryBus = null
+  let reverbSend = null
+  let htmlAudioPrimed = false
+  let lastDragChimeMs = 0
+  let lastAnyChimeMs = 0
+  let pendingSingleTapTimer = null
+  const activeVoices = []
+
+  // Complete 10-Note Warm Mid-Register F-Lydian Scale (F4..B5: 349Hz..987Hz — warm, woody, never shrill!)
+  // Preserves full musical pitch mapping across 3D space & capsules while eliminating piercing >1.2kHz notes!
+  const DREAM_LYDIAN_SCALE = [
+    349.23, // F4
+    392.00, // G4
+    440.00, // A4
+    493.88, // B4 (Lydian #4 magic interval!)
+    523.25, // C5
+    587.33, // D5
+    659.25, // E5
+    783.99, // G5
+    880.00, // A5
+    987.77, // B5
+  ]
+
+  function playSilentWavUnlock() {
+    const pcm = new Uint8Array([
+      82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,
+      68,172,0,0,136,88,1,0,2,0,16,0,100,97,116,97,2,0,0,0,0,0
+    ])
+    const url = URL.createObjectURL(new Blob([pcm], { type: 'audio/wav' }))
+    const a = new Audio(url)
+    a.volume = 0.01
+    const pr = a.play()
+    if (pr && pr.then) pr.then(() => URL.revokeObjectURL(url)).catch(() => URL.revokeObjectURL(url))
+  }
+
+  // Synthesize a smooth, echo-free 2.8s stereo velvet starlight hall impulse response (zero rhythmic slapback!)
+  function createStarlightImpulse(ctx) {
+    const sr = ctx.sampleRate
+    const dur = 2.75
+    const len = Math.floor(sr * dur)
+    const buf = ctx.createBuffer(2, len, sr)
+    let rSeed = 918273
+    const nrnd = () => {
+      rSeed = (rSeed * 16807) % 2147483647
+      return ((rSeed - 1) / 2147483646) * 2 - 1
+    }
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch)
+      let lp1 = 0, lp2 = 0
+      for (let i = 0; i < len; i++) {
+        const t = i / sr
+        // Soft 65ms pre-bloom so reverb rises like distant starlight mist rather than a hard room wall
+        const bloom = Math.min(1.0, t / 0.065)
+        const env = bloom * Math.exp(-t * 2.05)
+        const white = nrnd()
+        // Two-pole warm lowpass inside the impulse so reverb tail is pure velvet silk
+        lp1 += 0.14 * (white - lp1)
+        lp2 += 0.14 * (lp1 - lp2)
+        data[i] = lp2 * env * 0.58
+      }
+    }
+    return buf
+  }
+
+  function initAudioGraph() {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (!Ctx) return null
+    if (!audioCtx) {
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback'
+        }
+      } catch (_) {}
+
+      audioCtx = new Ctx()
+
+      // Master warm lowpass + gentle soft-knee limiter feel
+      const masterOut = audioCtx.createGain()
+      masterOut.gain.value = 0.86
+      masterOut.connect(audioCtx.destination)
+
+      dryBus = audioCtx.createGain()
+      dryBus.gain.value = 0.68
+      dryBus.connect(masterOut)
+
+      reverbSend = audioCtx.createGain()
+      reverbSend.gain.value = 0.62
+
+      const preFilter = audioCtx.createBiquadFilter()
+      preFilter.type = 'lowpass'
+      preFilter.frequency.value = 1650
+
+      const convolver = audioCtx.createConvolver()
+      convolver.buffer = createStarlightImpulse(audioCtx)
+
+      reverbSend.connect(preFilter)
+      preFilter.connect(convolver)
+      convolver.connect(masterOut)
+    }
+    return audioCtx
+  }
+
+  function ensureAudioReady() {
+    if (!soundOn) return null
+    try {
+      if (!htmlAudioPrimed) {
+        htmlAudioPrimed = true
+        try { playSilentWavUnlock() } catch (_) {}
+      }
+      const ctx = initAudioGraph()
+      if (!ctx) return null
+      if (ctx.state !== 'running') {
+        try {
+          const buf = ctx.createBuffer(1, 1, 22050)
+          const src = ctx.createBufferSource()
+          src.buffer = buf
+          src.connect(ctx.destination)
+          src.start(0)
+        } catch (_) {}
+        const p = ctx.resume()
+        if (p && p.catch) p.catch(() => {})
+      }
+      return ctx
+    } catch (_) {
+      return null
     }
   }
 
-  client.addEventListener('change', () => {
-    location.hash = (document.documentElement.lang === 'zh-CN' ? 'zh' : 'en') + ':' + client.value
+  // Silently unlock audio hardware on first gesture (NO noisy click spam!)
+  ;['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'click'].forEach((ev) => {
+    window.addEventListener(ev, () => {
+      if (soundOn && (!audioCtx || audioCtx.state !== 'running')) {
+        ensureAudioReady()
+      }
+    }, { passive: true })
   })
-  updatePreview()
-  window.addEventListener('hashchange', updatePreview)
+
+  // Core Voice Synthesizer:
+  // - 80% Warm Yarn-Wrapped Rosewood Marimba (fundamental + 4.0x bar harmonic + soft woody yarn attack)
+  // - 20% Ethereal Vibraphone (bell-clear sine + gentle 4.4Hz motor tremolo + long starry tail)
+  // - Hard 3-voice polyphony cap (smoothly fades out oldest voice so notes NEVER pile up into noise!)
+  function triggerDreamMallet(noteIdx, { velocity = 0.55, pan = 0.0, brightness = 0.5, bypassThrottle = false } = {}) {
+    if (!soundOn) return
+    const nowWall = performance.now()
+    if (!bypassThrottle && nowWall - lastAnyChimeMs < 140) return
+    lastAnyChimeMs = nowWall
+
+    const ctx = ensureAudioReady()
+    if (!ctx || !dryBus || !reverbSend) return
+
+    const spawn = () => {
+      if (!soundOn) return
+      const now = ctx.currentTime + 0.006
+      const scaleIdx = ((Math.round(noteIdx) % DREAM_LYDIAN_SCALE.length) + DREAM_LYDIAN_SCALE.length) % DREAM_LYDIAN_SCALE.length
+      const f = DREAM_LYDIAN_SCALE[scaleIdx]
+
+      // Enforce max 3 simultaneous voices: gracefully release oldest voice in 90ms if full
+      while (activeVoices.length >= 3) {
+        const old = activeVoices.shift()
+        try {
+          old.voiceBus.gain.cancelScheduledValues(now)
+          old.voiceBus.gain.setValueAtTime(Math.max(0.0001, old.voiceBus.gain.value), now)
+          old.voiceBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.09)
+        } catch (_) {}
+      }
+
+      const voiceBus = ctx.createGain()
+      voiceBus.gain.setValueAtTime(1.0, now)
+
+      // Subtle stereo placement in the starry field (-0.45 .. +0.45)
+      let outNode = voiceBus
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner()
+        panner.pan.setValueAtTime(Math.max(-0.48, Math.min(0.48, pan)), now)
+        voiceBus.connect(panner)
+        outNode = panner
+      }
+
+      // Per-note warm lowpass filter (distant star-trail notes are darker & softer; double-tap notes bloom brighter)
+      const toneLP = ctx.createBiquadFilter()
+      toneLP.type = 'lowpass'
+      toneLP.frequency.setValueAtTime(980 + brightness * 1450, now)
+      toneLP.Q.setValueAtTime(0.6, now)
+
+      outNode.connect(toneLP)
+      toneLP.connect(dryBus)
+      toneLP.connect(reverbSend)
+
+      // Layer 1 (80%): Warm Rosewood Marimba (fundamental + 3.98x acoustic bar overtone + soft yarn mallet transient)
+      const marimbaFund = ctx.createOscillator()
+      const marimbaGain = ctx.createGain()
+      marimbaFund.type = 'sine'
+      marimbaFund.frequency.setValueAtTime(f, now)
+      const mPeak = 0.165 * velocity
+      marimbaGain.gain.setValueAtTime(0.0001, now)
+      marimbaGain.gain.linearRampToValueAtTime(mPeak, now + 0.014) // Soft yarn-mallet attack (never clicky!)
+      marimbaGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35)
+      marimbaFund.connect(marimbaGain)
+      marimbaGain.connect(voiceBus)
+
+      const marimbaBar = ctx.createOscillator()
+      const marimbaBarGain = ctx.createGain()
+      marimbaBar.type = 'sine'
+      // Real rosewood marimba bars have their characteristic woody 1st overtone tuned two octaves up (4.0 * f)
+      marimbaBar.frequency.setValueAtTime(f * 3.99, now)
+      marimbaBarGain.gain.setValueAtTime(0.0001, now)
+      marimbaBarGain.gain.linearRampToValueAtTime(0.026 * velocity * (0.6 + 0.4 * brightness), now + 0.009)
+      marimbaBarGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24)
+      marimbaBar.connect(marimbaBarGain)
+      marimbaBarGain.connect(voiceBus)
+
+      // Subtle warm sub-octave wooden body resonance
+      const woodBody = ctx.createOscillator()
+      const woodBodyGain = ctx.createGain()
+      woodBody.type = 'triangle'
+      woodBody.frequency.setValueAtTime(f * 0.5, now)
+      woodBodyGain.gain.setValueAtTime(0.0001, now)
+      woodBodyGain.gain.linearRampToValueAtTime(0.032 * velocity, now + 0.018)
+      woodBodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72)
+      woodBody.connect(woodBodyGain)
+      woodBodyGain.connect(voiceBus)
+
+      // Layer 2 (20%): Ethereal Vibraphone Shimmer (gentle 4.3Hz tremolo + lingering 2.5s tail into the stars)
+      const vibOsc = ctx.createOscillator()
+      const vibEnv = ctx.createGain()
+      const vibTremGain = ctx.createGain()
+      const vibLfo = ctx.createOscillator()
+      const vibLfoDepth = ctx.createGain()
+
+      vibOsc.type = 'sine'
+      vibOsc.frequency.setValueAtTime(f * 2.0, now)
+      vibEnv.gain.setValueAtTime(0.0001, now)
+      vibEnv.gain.linearRampToValueAtTime(0.036 * velocity * (0.55 + 0.45 * brightness), now + 0.028)
+      vibEnv.gain.exponentialRampToValueAtTime(0.0001, now + 2.45)
+
+      vibTremGain.gain.setValueAtTime(0.82, now)
+      vibLfo.type = 'sine'
+      vibLfo.frequency.setValueAtTime(4.3, now)
+      vibLfoDepth.gain.setValueAtTime(0.18, now)
+      vibLfo.connect(vibLfoDepth)
+      vibLfoDepth.connect(vibTremGain.gain)
+
+      vibOsc.connect(vibTremGain)
+      vibTremGain.connect(vibEnv)
+      vibEnv.connect(voiceBus)
+
+      marimbaFund.start(now)
+      marimbaBar.start(now)
+      woodBody.start(now)
+      vibOsc.start(now)
+      vibLfo.start(now)
+
+      const stopAt = now + 2.55
+      marimbaFund.stop(stopAt)
+      marimbaBar.stop(now + 0.30)
+      woodBody.stop(now + 0.80)
+      vibOsc.stop(stopAt)
+      vibLfo.stop(stopAt)
+
+      const record = { voiceBus }
+      activeVoices.push(record)
+      setTimeout(() => {
+        const k = activeVoices.indexOf(record)
+        if (k >= 0) activeVoices.splice(k, 1)
+      }, 2600)
+
+      soundBtn.dataset.ringing = 'true'
+      if (ringBadgeTimer) clearTimeout(ringBadgeTimer)
+      ringBadgeTimer = setTimeout(() => { soundBtn.dataset.ringing = 'false' }, 380)
+    }
+
+    if (ctx.state === 'running') {
+      spawn()
+    } else {
+      const p = ctx.resume()
+      if (p && p.then) p.then(() => { if (ctx.state === 'running') spawn() }).catch(() => {})
+    }
+  }
+
+  // Bright, serene two-note rising interval for intentional events (double-tap sleep-talk!)
+  function playSleepTalkInterval(idx, screenX = cw * 0.5) {
+    if (pendingSingleTapTimer) {
+      clearTimeout(pendingSingleTapTimer)
+      pendingSingleTapTimer = null
+    }
+    const base = PLANET_ORBITS[idx] ? PLANET_ORBITS[idx].baseNote : (idx * 2)
+    const pan = ((screenX / Math.max(1, cw)) * 2 - 1) * 0.42
+    triggerDreamMallet(base, { velocity: 0.62, pan, brightness: 0.72, bypassThrottle: true })
+    setTimeout(() => {
+      triggerDreamMallet(base + 3, { velocity: 0.52, pan: pan * 0.6, brightness: 0.85, bypassThrottle: true })
+    }, 210)
+  }
+
+  // ============================================================================
+  // Deterministic PRNG & Ambient Deep-Field Observatory Assets:
+  // 1) Pre-rendered Distant Miniature Companion Galaxies (3D Tilted Deep-Field Discs!)
+  // 2) Peripheral Gossamer Nebula Drift Clouds
+  // 3) 340 3D Outer-Sky Trail Stars + 90 Foreground Galaxy Trail Stars (Curved Drag Trails!)
+  // 4) 8 Hand-Crafted 3D Micro-Constellations (Ephemeral Sequential Hairline Connections!)
+  // ============================================================================
+  let seed = 207799
+  function srnd() {
+    seed = (seed * 16807) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+  function sgauss() {
+    return (srnd() + srnd() + srnd() - 1.5) * 1.15
+  }
+  function lerp(a, b, t) { return a + (b - a) * t }
+  function mixRGB(c1, c2, t) {
+    return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)]
+  }
+
+  // Soft Ultra-Sheer Outer Nebula Drift Clouds (Eliminating Dead-Black Borders)
+  function createSoftHazeSprite(rgb) {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 128
+    const x = c.getContext('2d')
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64)
+    g.addColorStop(0.00, 'rgba(' + rgb + ', 0.16)')
+    g.addColorStop(0.35, 'rgba(' + rgb + ', 0.08)')
+    g.addColorStop(0.70, 'rgba(' + rgb + ', 0.018)')
+    g.addColorStop(1.00, 'rgba(' + rgb + ', 0.00)')
+    x.fillStyle = g
+    x.fillRect(0, 0, 128, 128)
+    return c
+  }
+  const HAZE_LILAC = createSoftHazeSprite('146, 126, 224')
+  const HAZE_BLUE  = createSoftHazeSprite('104, 152, 228')
+  const HAZE_ROSE  = createSoftHazeSprite('188, 128, 196')
+
+  const OUTER_DRIFT_CLOUDS = [
+    { x: -3.4, y:  1.5, z: -2.2, rad: 2.2, sp: HAZE_LILAC, alpha: 0.52 },
+    { x:  3.5, y:  1.3, z: -2.4, rad: 2.1, sp: HAZE_BLUE,  alpha: 0.48 },
+    { x: -3.2, y: -1.5, z: -2.0, rad: 2.0, sp: HAZE_BLUE,  alpha: 0.44 },
+    { x:  3.3, y: -1.4, z: -2.1, rad: 2.2, sp: HAZE_ROSE,  alpha: 0.46 },
+    { x:  0.0, y:  2.1, z:  2.8, rad: 2.3, sp: HAZE_LILAC, alpha: 0.45 },
+    { x:  0.2, y: -2.0, z:  2.9, rad: 2.2, sp: HAZE_BLUE,  alpha: 0.45 },
+  ]
+
+  // 960 Multi-Depth Hushed Surrounding 3D Stars ("周围弥漫着一些淡淡的星星")
+  const AMBIENT_TRAIL_STARS = Array.from({ length: 960 }, (_, idx) => {
+    const rad = idx < 520 ? (1.95 + srnd() * 1.55) : (3.20 + srnd() * 1.85)
+    const th = srnd() * Math.PI * 2
+    const ph = Math.acos(2 * srnd() - 1)
+    const pick = srnd()
+    const rgb = pick < 0.38
+      ? '212, 204, 250'
+      : (pick < 0.72 ? '186, 216, 250' : (pick < 0.90 ? '240, 214, 234' : '250, 232, 208'))
+    const isSoftMote = idx % 19 === 0
+    return {
+      x: rad * Math.sin(ph) * Math.cos(th) * 1.46,
+      y: rad * Math.sin(ph) * Math.sin(th) * 0.96,
+      z: rad * Math.cos(ph),
+      size: isSoftMote ? (1.65 + srnd() * 1.05) : (0.48 + Math.pow(srnd(), 2.5) * 1.32),
+      alpha: isSoftMote ? (0.10 + srnd() * 0.12) : (0.13 + Math.pow(srnd(), 1.35) * 0.40),
+      twPh: srnd() * 6.28,
+      hasTrail: idx < 560,
+      rgb,
+    }
+  })
+
+  // 85 Bright Foreground Galactic Stars for Subtle Curved Trails Over the Main Disk During Drag
+  const GALAXY_TRAIL_ANCHORS = Array.from({ length: 85 }, () => {
+    const r = 0.45 + srnd() * 2.05
+    const ang = srnd() * Math.PI * 2
+    const y = (srnd() - 0.5) * 0.08
+    const speed = 0.024 / (0.55 + Math.pow(r, 0.78))
+    const pick = srnd()
+    const rgb = pick < 0.45 ? '224, 208, 252' : (pick < 0.8 ? '186, 224, 250' : '248, 218, 236')
+    return { r, ang, y, speed, rgb, alpha: 0.24 + srnd() * 0.24 }
+  })
+
+  // 8 Hand-Crafted Poetic 3D Micro-Constellations ("偶尔有一点星星连线的小感觉")
+  // Clean 3-to-5 star open astronomical figures (never a messy web!), breathing in & out gently!
+  function buildConstellation(cx, cy, cz, scale, offsets, edges, cycleOffset, rgb) {
+    const stars = offsets.map(([ox, oy, oz]) => ({
+      x: cx + ox * scale,
+      y: cy + oy * scale,
+      z: cz + oz * scale,
+    }))
+    return { stars, edges, cycleOffset, rgb }
+  }
+
+  const CONSTELLATIONS = [
+    // 0: Upper-left outer sky — organic 4-star Cassiopeia zig-zag (softly awake at open!)
+    buildConstellation(-2.05, 0.72, -0.85, 0.27,
+      [[-1.05, 0.28, 0.0], [-0.36, -0.14, 0.08], [0.28, 0.18, -0.06], [0.98, -0.26, 0.05]],
+      [[0, 1], [1, 2], [2, 3]], 0.15, '214, 206, 252'
+    ),
+    // 1: Lower-right outer sky — delicate 4-star Dipper / kite spur (gently tracing in!)
+    buildConstellation(2.15, -0.96, -0.55, 0.26,
+      [[-0.88, 0.16, 0.0], [-0.18, 0.04, 0.06], [0.46, 0.34, -0.05], [0.34, -0.38, 0.08]],
+      [[0, 1], [1, 2], [1, 3]], 0.06, '188, 224, 250'
+    ),
+    // 2: Upper-right outer sky — gentle 3-star Triangulum / arc
+    buildConstellation(2.18, 0.76, -0.80, 0.26,
+      [[-0.78, -0.12, 0.0], [-0.08, 0.26, 0.08], [0.72, -0.04, -0.05]],
+      [[0, 1], [1, 2]], 0.42, '234, 206, 240'
+    ),
+    // 3: Lower-left outer sky — 4-star Lyra diamond-tail
+    buildConstellation(-2.12, -0.92, -0.60, 0.26,
+      [[-0.82, -0.22, 0.0], [-0.16, 0.12, 0.06], [0.52, 0.28, -0.06], [0.38, -0.32, 0.05]],
+      [[0, 1], [1, 2], [2, 3], [3, 1]], 0.64, '194, 220, 250'
+    ),
+    // 4..7: Deep 3D celestial constellations revealed as you rotate around the galaxy!
+    buildConstellation(-1.85, 0.88, 1.85, 0.28,
+      [[-0.82, -0.18, 0.0], [-0.12, 0.22, -0.08], [0.58, -0.06, 0.06], [1.05, 0.30, 0.0]],
+      [[0, 1], [1, 2], [2, 3]], 0.30, '212, 206, 252'
+    ),
+    buildConstellation(1.92, -0.82, 1.80, 0.27,
+      [[-0.72, 0.26, 0.0], [0.0, 0.0, 0.08], [0.66, 0.22, -0.06], [0.18, -0.48, 0.05]],
+      [[0, 1], [1, 2], [1, 3]], 0.52, '188, 226, 248'
+    ),
+    buildConstellation(1.75, 0.95, -2.10, 0.28,
+      [[-0.85, 0.08, 0.0], [-0.20, 0.32, 0.06], [0.48, 0.12, -0.05], [0.95, -0.22, 0.06]],
+      [[0, 1], [1, 2], [2, 3]], 0.78, '226, 210, 248'
+    ),
+    buildConstellation(-1.75, -0.88, 2.05, 0.28,
+      [[-0.88, 0.12, 0.0], [-0.22, -0.18, 0.07], [0.42, 0.16, -0.05], [0.92, -0.08, 0.04]],
+      [[0, 1], [1, 2], [2, 3]], 0.90, '192, 224, 248'
+    ),
+  ]
+
+  // ============================================================================
+  // Central 3D Gossamer Galactic Disk + 25,500 Pastel Stars (WebGL)
+  // ============================================================================
+  const P_PEARL_IVORY  = [0.95, 0.85, 0.93]
+  const P_MIST_BLUSH   = [0.94, 0.68, 0.85]
+  const P_SOFT_LILAC   = [0.75, 0.60, 0.97]
+  const P_DUSTY_PERI   = [0.58, 0.73, 0.98]
+  const P_ICE_AQUA     = [0.54, 0.87, 0.93]
+  const P_CHAM_STAR    = [0.98, 0.89, 0.76]
+
+  const SLICE_YS = [-0.085, 0.0, 0.085]
+  const DISK_EXTENT = 2.75
+  const diskVerts = new Float32Array(SLICE_YS.length * 6 * 4)
+  let dPtr = 0
+  SLICE_YS.forEach((sy) => {
+    const w = Math.exp(-(sy * sy) / (2 * 0.078 * 0.078))
+    const corners = [
+      [-DISK_EXTENT, -DISK_EXTENT],
+      [ DISK_EXTENT, -DISK_EXTENT],
+      [ DISK_EXTENT,  DISK_EXTENT],
+      [-DISK_EXTENT, -DISK_EXTENT],
+      [ DISK_EXTENT,  DISK_EXTENT],
+      [-DISK_EXTENT,  DISK_EXTENT],
+    ]
+    corners.forEach(([cx, cz]) => {
+      diskVerts[dPtr++] = cx
+      diskVerts[dPtr++] = sy
+      diskVerts[dPtr++] = cz
+      diskVerts[dPtr++] = w
+    })
+  })
+  const DISK_VERT_COUNT = SLICE_YS.length * 6
+
+  const TOTAL_BULGE_MIST = 64
+  const TOTAL_GAL_STARS  = 25500 + TOTAL_BULGE_MIST
+  const VERT_STRIDE      = 10
+  const starData         = new Float32Array(TOTAL_GAL_STARS * VERT_STRIDE)
+  let sPtr = 0
+
+  function pushStar(r, theta, y, speed, size, rgb, alpha) {
+    starData[sPtr++] = r
+    starData[sPtr++] = theta
+    starData[sPtr++] = y
+    starData[sPtr++] = speed
+    starData[sPtr++] = size
+    starData[sPtr++] = 0.0
+    starData[sPtr++] = rgb[0]
+    starData[sPtr++] = rgb[1]
+    starData[sPtr++] = rgb[2]
+    starData[sPtr++] = alpha
+  }
+
+  // 64 Soft 3D Spherical Bulge Mist Puffs (keeps edge-on 0°/180° view silky & misty during 360° flips!)
+  for (let i = 0; i < TOTAL_BULGE_MIST; i++) {
+    const r = Math.abs(sgauss()) * 0.55 + srnd() * 0.25
+    const th = srnd() * Math.PI * 2
+    const y = sgauss() * 0.14
+    const col = i % 2 === 0 ? P_PEARL_IVORY : P_SOFT_LILAC
+    starData[sPtr++] = r
+    starData[sPtr++] = th
+    starData[sPtr++] = y
+    starData[sPtr++] = 0.018
+    starData[sPtr++] = 46.0 + srnd() * 14.0
+    starData[sPtr++] = 1.0 // kind = 1.0 -> soft volumetric bulge puff
+    starData[sPtr++] = col[0]
+    starData[sPtr++] = col[1]
+    starData[sPtr++] = col[2]
+    starData[sPtr++] = 0.022
+  }
+
+  for (let i = 0; i < TOTAL_GAL_STARS - TOTAL_BULGE_MIST; i++) {
+    const isSmoothDisk = (i % 100) < 58
+    const u = srnd()
+    const r = isSmoothDisk
+      ? (0.03 + Math.pow(u, 1.22) * 2.52)
+      : (0.14 + Math.pow(u, 0.98) * 2.42)
+    const rNorm = Math.min(1, r / 2.52)
+
+    let theta
+    if (isSmoothDisk) {
+      theta = srnd() * Math.PI * 2
+    } else {
+      const strand = i % 6
+      const baseAng = (strand / 6) * Math.PI * 2 + (strand % 2) * 0.14
+      const tightWind = Math.pow(rNorm, 0.84) * 5.85
+      theta = baseAng + tightWind + sgauss() * (0.24 + rNorm * 0.28)
+    }
+
+    const ySigma = 0.088 * Math.exp(-r * 0.52) + 0.016
+    const y = sgauss() * ySigma
+
+    let col
+    if (rNorm < 0.22) {
+      const p = srnd()
+      col = p < 0.48 ? P_PEARL_IVORY : (p < 0.80 ? P_MIST_BLUSH : P_SOFT_LILAC)
+    } else if (rNorm < 0.58) {
+      const t = (rNorm - 0.22) / 0.36
+      const p = srnd()
+      if (p < 0.26) col = mixRGB(P_MIST_BLUSH, P_SOFT_LILAC, 0.5)
+      else if (p < 0.68) col = mixRGB(P_SOFT_LILAC, P_DUSTY_PERI, t)
+      else if (p < 0.90) col = mixRGB(P_PEARL_IVORY, P_DUSTY_PERI, 0.6)
+      else col = P_CHAM_STAR
+    } else {
+      const t = (rNorm - 0.58) / 0.42
+      const p = srnd()
+      if (p < 0.50) col = mixRGB(P_DUSTY_PERI, P_ICE_AQUA, t)
+      else if (p < 0.82) col = mixRGB(P_SOFT_LILAC, P_ICE_AQUA, 0.35 + t * 0.55)
+      else col = P_CHAM_STAR
+    }
+
+    const coreCalm = 0.34 + 0.66 * Math.min(1, Math.pow(r / 0.62, 1.05))
+    const diskFalloff = Math.exp(-rNorm * 1.18) * (1.0 - Math.pow(rNorm, 3.0) * 0.55)
+    const size = 2.2 + Math.pow(srnd(), 3.4) * 7.6
+    const alpha = (0.20 + 0.52 * Math.pow(srnd(), 1.35)) * coreCalm * diskFalloff
+    const speed = 0.026 / (0.52 + Math.pow(r, 0.78))
+
+    pushStar(r, theta, y, speed, size, col, alpha)
+  }
+
+  const GLSL_TRANSFORM = `
+    vec3 applyGalaxyTransform(vec3 local, float yaw, float pitch, float roll) {
+      float cr = cos(roll), sr = sin(roll);
+      vec3 r1 = vec3(local.x * cr - local.y * sr, local.x * sr + local.y * cr, local.z);
+      float cy = cos(yaw), sy = sin(yaw);
+      float x2 = r1.x * cy + r1.z * sy;
+      float z2 = -r1.x * sy + r1.z * cy;
+      float cp = cos(pitch), sp = sin(pitch);
+      float y3 = r1.y * cp - z2 * sp;
+      float wz = r1.y * sp + z2 * cp;
+      return vec3(x2, y3, wz);
+    }
+  `
+
+  const DISK_VS = `
+    attribute vec4 aDiskVert;
+    uniform float uYaw;
+    uniform float uPitch;
+    uniform float uRoll;
+    uniform float uCamZ;
+    uniform float uFovScale;
+    uniform float uAspect;
+
+    varying vec2 vXZ;
+    varying float vSliceW;
+    varying float vWz;
+
+    ${GLSL_TRANSFORM}
+
+    void main() {
+      vec3 view = applyGalaxyTransform(aDiskVert.xyz, uYaw, uPitch, uRoll);
+      float dz = max(0.45, uCamZ - view.z);
+      gl_Position = vec4(view.x * uFovScale / uAspect, view.y * uFovScale, 0.0, dz);
+      vXZ = aDiskVert.xz;
+      vSliceW = aDiskVert.w;
+      vWz = view.z;
+    }
+  `
+
+  const DISK_FS = `
+    precision mediump float;
+    varying vec2 vXZ;
+    varying float vSliceW;
+    varying float vWz;
+
+    uniform float uTime;
+    uniform float uPassSign;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    void main() {
+      float r2 = dot(vXZ, vXZ);
+      if (r2 > 7.10) discard;
+
+      float frontW = smoothstep(-0.24, 0.24, vWz);
+      float passW = uPassSign > 0.0 ? frontW : (1.0 - frontW);
+      if (passW < 0.004) discard;
+
+      float r = sqrt(r2);
+      float omega = 0.024 / (0.55 + r * 0.72);
+      float ca = cos(-uTime * omega), sa = sin(-uTime * omega);
+      vec2 p = vec2(vXZ.x * ca - vXZ.y * sa, vXZ.x * sa + vXZ.y * ca);
+      float th = atan(p.y, p.x);
+      float rNorm = r / 2.62;
+
+      float n1 = noise2(p * 1.55 + vec2(3.7, 9.2));
+      float n2 = noise2(p * 3.10 - vec2(n1 * 1.1, 4.1));
+      float clouds = n1 * 0.65 + n2 * 0.35;
+
+      float diskEnvelope = (0.76 * exp(-r * 1.02) + 0.36 * exp(-r2 * 0.65)) * smoothstep(2.62, 0.78, r);
+      float hushedCenter = 1.0 - 0.32 * exp(-r2 * 7.5);
+
+      float spiralBroad = 0.5 + 0.5 * cos(2.0 * th - r * 5.8 + clouds * 1.3);
+      float spiralMulti = 0.5 + 0.5 * cos(3.0 * th - r * 8.4 + n2 * 1.6);
+      float ringLane    = 0.5 + 0.5 * cos(r * 9.2 - th + clouds * 1.8);
+      float dustCarve   = mix(0.70, 1.14, smoothstep(0.22, 0.78, spiralMulti * 0.6 + ringLane * 0.4));
+
+      float structure = (0.72 + 0.28 * spiralBroad) * dustCarve * (0.82 + 0.34 * clouds);
+
+      vec3 cHeart = vec3(0.95, 0.82, 0.90);
+      vec3 cLilac = vec3(0.71, 0.56, 0.96);
+      vec3 cRose  = vec3(0.92, 0.64, 0.84);
+      vec3 cPeri  = vec3(0.55, 0.72, 0.97);
+      vec3 cAqua  = vec3(0.52, 0.86, 0.92);
+
+      float colorSwirl = 0.5 + 0.5 * sin(th * 2.0 - r * 3.6 + n1 * 1.8);
+      vec3 midMix = mix(cLilac, cRose, colorSwirl * 0.62);
+      vec3 outMix = mix(cPeri, cAqua, smoothstep(0.42, 0.88, rNorm) * 0.72 + (1.0 - colorSwirl) * 0.28);
+
+      vec3 col = mix(cHeart, midMix, smoothstep(0.05, 0.38, rNorm));
+      col = mix(col, outMix, smoothstep(0.35, 0.82, rNorm));
+
+      float density = diskEnvelope * hushedCenter * structure * vSliceW * 0.285 * passW;
+      float passScale = uPassSign > 0.0 ? 0.75 : 0.96;
+      float a = clamp(density * passScale, 0.0, 0.23);
+
+      gl_FragColor = vec4(col * a, a * 0.48);
+    }
+  `
+
+  const STAR_VS = `
+    attribute vec3 aPos;
+    attribute vec3 aMeta;
+    attribute vec4 aCol;
+
+    uniform float uTime;
+    uniform float uYaw;
+    uniform float uPitch;
+    uniform float uRoll;
+    uniform float uCamZ;
+    uniform float uFovScale;
+    uniform float uAspect;
+    uniform float uViewportH;
+    uniform float uDpr;
+    uniform float uPassSign;
+
+    varying vec4 vColor;
+    varying float vKind;
+
+    ${GLSL_TRANSFORM}
+
+    void main() {
+      float ang = aPos.y - uTime * aMeta.x;
+      vec3 local = vec3(cos(ang) * aPos.x, aPos.z, sin(ang) * aPos.x);
+      float tw = 0.70 + 0.30 * sin(uTime * 1.9 + aPos.y * 7.0 + aPos.x * 5.0);
+
+      vec3 view = applyGalaxyTransform(local, uYaw, uPitch, uRoll);
+      float dz = uCamZ - view.z;
+      if (dz < 0.45) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        gl_PointSize = 0.0;
+        vColor = vec4(0.0);
+        return;
+      }
+
+      float frontW = smoothstep(-0.24, 0.24, view.z);
+      float passW = uPassSign > 0.0 ? frontW : (1.0 - frontW);
+      if (passW < 0.004) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        gl_PointSize = 0.0;
+        vColor = vec4(0.0);
+        return;
+      }
+
+      gl_Position = vec4((view.x * uFovScale / uAspect) / dz, (view.y * uFovScale) / dz, 0.0, 1.0);
+      float perspScale = (uFovScale * uViewportH * 0.5) / dz;
+      gl_PointSize = clamp(aMeta.y * (perspScale / 370.0) * uDpr, 1.0, (aMeta.z > 0.5 ? 58.0 : 18.0) * uDpr);
+
+      float depthTint = view.z < 0.0 ? 0.84 : 1.0;
+      vColor = vec4(aCol.rgb, aCol.a * (aMeta.z > 0.5 ? 1.0 : tw) * passW * depthTint);
+      vKind = aMeta.z;
+    }
+  `
+
+  const STAR_FS = `
+    precision mediump float;
+    varying vec4 vColor;
+    varying float vKind;
+
+    void main() {
+      vec2 uv = gl_PointCoord - vec2(0.5);
+      float d = length(uv) * 2.0;
+      if (d > 1.0) discard;
+
+      float shape = exp(-d * d * 4.5) * 0.86 + pow(1.0 - d, 2.1) * 0.20;
+      float a = vColor.a * shape;
+      gl_FragColor = vec4(vColor.rgb * a, a * 0.42);
+    }
+  `
+
+  function buildProgram(gl, vsSrc, fsSrc) {
+    function compile(type, src) {
+      const sh = gl.createShader(type)
+      gl.shaderSource(sh, src)
+      gl.compileShader(sh)
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null
+      return sh
+    }
+    const vs = compile(gl.VERTEX_SHADER, vsSrc)
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc)
+    if (!vs || !fs) return null
+    const prog = gl.createProgram()
+    gl.attachShader(prog, vs)
+    gl.attachShader(prog, fs)
+    gl.linkProgram(prog)
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null
+    return prog
+  }
+
+  function createGalaxyGL(canvas) {
+    // Transparent WebGL on both canvases so #cosmos-ambient-canvas shines cleanly behind #sky-back-canvas!
+    const opts = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true }
+    const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts)
+    if (!gl) return null
+
+    const diskProg = buildProgram(gl, DISK_VS, DISK_FS)
+    const starProg = buildProgram(gl, STAR_VS, STAR_FS)
+    if (!diskProg || !starProg) return null
+
+    const diskBuf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, diskBuf)
+    gl.bufferData(gl.ARRAY_BUFFER, diskVerts, gl.STATIC_DRAW)
+
+    const starBuf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, starBuf)
+    gl.bufferData(gl.ARRAY_BUFFER, starData, gl.STATIC_DRAW)
+
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+
+    return {
+      gl,
+      diskBuf,
+      diskProg,
+      dAttr: gl.getAttribLocation(diskProg, 'aDiskVert'),
+      du: {
+        uTime:     gl.getUniformLocation(diskProg, 'uTime'),
+        uYaw:      gl.getUniformLocation(diskProg, 'uYaw'),
+        uPitch:    gl.getUniformLocation(diskProg, 'uPitch'),
+        uRoll:     gl.getUniformLocation(diskProg, 'uRoll'),
+        uCamZ:     gl.getUniformLocation(diskProg, 'uCamZ'),
+        uFovScale: gl.getUniformLocation(diskProg, 'uFovScale'),
+        uAspect:   gl.getUniformLocation(diskProg, 'uAspect'),
+        uPassSign: gl.getUniformLocation(diskProg, 'uPassSign'),
+      },
+      starBuf,
+      starProg,
+      saPos:  gl.getAttribLocation(starProg, 'aPos'),
+      saMeta: gl.getAttribLocation(starProg, 'aMeta'),
+      saCol:  gl.getAttribLocation(starProg, 'aCol'),
+      su: {
+        uTime:      gl.getUniformLocation(starProg, 'uTime'),
+        uYaw:       gl.getUniformLocation(starProg, 'uYaw'),
+        uPitch:     gl.getUniformLocation(starProg, 'uPitch'),
+        uRoll:      gl.getUniformLocation(starProg, 'uRoll'),
+        uCamZ:      gl.getUniformLocation(starProg, 'uCamZ'),
+        uFovScale:  gl.getUniformLocation(starProg, 'uFovScale'),
+        uAspect:    gl.getUniformLocation(starProg, 'uAspect'),
+        uViewportH: gl.getUniformLocation(starProg, 'uViewportH'),
+        uDpr:       gl.getUniformLocation(starProg, 'uDpr'),
+        uPassSign:  gl.getUniformLocation(starProg, 'uPassSign'),
+      },
+    }
+  }
+
+  const glBack  = createGalaxyGL(backCanvas)
+  const glFront = createGalaxyGL(frontCanvas)
+  const fbBackCtx  = !glBack  ? backCanvas.getContext('2d')  : null
+  const fbFrontCtx = !glFront ? frontCanvas.getContext('2d') : null
+
+  let dpr = 1, cw = 0, ch = 0
+  function resizeCanvases() {
+    const nextW = window.innerWidth || document.documentElement.clientWidth || 0
+    const nextH = window.innerHeight || document.documentElement.clientHeight || 0
+    if (nextW < 60 || nextH < 60) return false
+    dpr = Math.min(window.devicePixelRatio || 1, 2)
+    cw = nextW
+    ch = nextH
+    if (tick) tick.springPrimed = false
+    const pw = Math.floor(cw * dpr)
+    const ph = Math.floor(ch * dpr)
+    ambientCanvas.width = pw
+    ambientCanvas.height = ph
+    ambientCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    backCanvas.width = pw
+    backCanvas.height = ph
+    frontCanvas.width = pw
+    frontCanvas.height = ph
+    wakeFrontCanvas.width = pw
+    wakeFrontCanvas.height = ph
+    wakeCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (glBack)  glBack.gl.viewport(0, 0, pw, ph)
+    if (glFront) glFront.gl.viewport(0, 0, pw, ph)
+    if (fbBackCtx)  fbBackCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (fbFrontCtx) fbFrontCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  window.addEventListener('resize', resizeCanvases)
+  resizeCanvases()
+
+  function orbitLocalPos(orb, phaseAngle) {
+    const lx = Math.cos(phaseAngle) * orb.rx
+    const lz = Math.sin(phaseAngle) * orb.rz
+    const cx = Math.cos(orb.tiltX), sx = Math.sin(orb.tiltX)
+    const y1 = -lz * sx
+    const z1 = lz * cx
+    const cz = Math.cos(orb.tiltZ), sz = Math.sin(orb.tiltZ)
+    return {
+      x: lx * cz - y1 * sz,
+      y: lx * sz + y1 * cz + (orb.yBias || 0),
+      z: z1,
+    }
+  }
+
+  // Project with optional roll (roll=0 for outer celestial sphere, roll=GALAXY_ROLL for main galaxy)
+  function project3D(px, py, pz, camZ, yaw, pitch, roll = GALAXY_ROLL) {
+    let rx = px, ry = py, rz = pz
+    if (roll !== 0) {
+      const cr = Math.cos(roll), sr = Math.sin(roll)
+      rx = px * cr - py * sr
+      ry = px * sr + py * cr
+    }
+    const cy = Math.cos(yaw), sy = Math.sin(yaw)
+    const x1 = rx * cy + rz * sy
+    const z1 = -rx * sy + rz * cy
+    const cx = Math.cos(pitch), sxp = Math.sin(pitch)
+    const y2 = ry * cx - z1 * sxp
+    const z2 = ry * sxp + z1 * cx
+
+    const fov = cw < 740 ? 52 : 42
+    const f = 1.0 / Math.tan((fov * Math.PI) / 360)
+    const aspect = cw / Math.max(1, ch)
+    const dz = Math.max(0.45, camZ - z2)
+    const persp = (f * Math.min(cw, ch) * 0.5) / dz
+    return {
+      sx: (((x1 * f / aspect) / dz) * 0.5 + 0.5) * cw,
+      sy: ((-(y2 * f) / dz) * 0.5 + 0.5) * ch,
+      wx: x1,
+      wy: y2,
+      wz: z2,
+      dz,
+      persp,
+    }
+  }
+
+  // Draw a silky tapered curved 3D star trail (fades smoothly from 0 at tail to soft glow at star head!)
+  function drawCurvedStarTrail(ctx, x, y, z, camZ, yaw0, pitch0, yaw1, pitch1, roll, rgb, alpha, width) {
+    const segs = 4
+    let prev = null
+    ctx.lineCap = 'round'
+    for (let s = 0; s <= segs; s++) {
+      const u = s / segs
+      const pr = project3D(x, y, z, camZ, lerp(yaw0, yaw1, u), lerp(pitch0, pitch1, u), roll)
+      if (pr.dz < 0.65) return
+      if (prev) {
+        const segAlpha = alpha * Math.pow(u, 1.65)
+        ctx.strokeStyle = 'rgba(' + rgb + ',' + segAlpha.toFixed(3) + ')'
+        ctx.lineWidth = width * (0.35 + 0.65 * u)
+        ctx.beginPath()
+        ctx.moveTo(prev.sx, prev.sy)
+        ctx.lineTo(pr.sx, pr.sy)
+        ctx.stroke()
+      }
+      prev = pr
+    }
+  }
+
+  // Draw a delicate 4-point astronomical glint on awakened constellation stars
+  function drawStarGlint(ctx, sx, sy, radius, rgb, alpha) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(' + rgb + ',' + (alpha * 0.72).toFixed(3) + ')'
+    ctx.lineWidth = 0.75
+    ctx.beginPath()
+    ctx.moveTo(sx - radius, sy)
+    ctx.lineTo(sx + radius, sy)
+    ctx.moveTo(sx, sy - radius)
+    ctx.lineTo(sx, sy + radius)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(255, 252, 255,' + Math.min(1, alpha * 1.15).toFixed(3) + ')'
+    ctx.beginPath()
+    ctx.arc(sx, sy, 1.45, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  function applyTexts() {
+    const dict = I18N[lang]
+    document.documentElement.lang = dict.htmlLang
+    document.title = dict.title
+    langBtn.textContent = dict.langBtn
+    soundBtn.textContent = soundOn ? dict.soundOn : dict.soundOff
+    soundBtn.dataset.muted = String(!soundOn)
+    hudHint.textContent = dict.hint
+    resetBtn.textContent = dict.reset
+    whisperQuote.title = dict.quoteTip
+    aboutBtn.textContent = dict.aboutBtn
+    sheetEyebrow.textContent = dict.sheetEyebrow
+    sheetTitle.textContent = dict.sheetTitle
+    sheetLead.textContent = dict.sheetLead
+    if (!sheetCopyTimer) sheetCopyBtn.textContent = dict.sheetCopy
+    p1t.textContent = dict.p1t; p1d.textContent = dict.p1d
+    p2t.textContent = dict.p2t; p2d.textContent = dict.p2d
+    p3t.textContent = dict.p3t; p3d.textContent = dict.p3d
+    sheetDlMulti.textContent = dict.dlMulti
+    sheetDlDsh.textContent = dict.dlDsh
+    sheetLegal.textContent = dict.legal
+
+    dict.items.forEach((it) => {
+      const st = document.querySelector('[data-status="' + it.key + '"]')
+      if (st) st.textContent = it.status
+    })
+
+    if (openIdx >= 0) renderWhisperContent(openIdx)
+  }
+
+  function renderWhisperContent(idx) {
+    const dict = I18N[lang]
+    const it = dict.items[idx]
+    const lineIdx = dreamLineCursor[idx] % it.dreams.length
+    whisperQuote.textContent = it.dreams[lineIdx]
+    whisperZip.href = it.isDsh ? DSH_ZIP : MULTI_ZIP
+    whisperZip.textContent = it.isDsh ? dict.zipDsh : dict.zipMulti
+    if (!copyTimer) {
+      whisperCopy.dataset.copied = 'false'
+      whisperCopy.textContent = dict.copy
+    }
+  }
+
+  let currentPlanetAngles = PLANET_ORBITS.map((o) => o.phase)
+  let whisperOpenedAt = -1e9
+  let whisperClosedAt = -1e9
+  let lastPillPointerAt = -1e9
+  let downPillIdx = -1
+  let lastTapTime = 0
+  let lastTapIdx = -1
+
+  // Idempotent open: NEVER toggles closed when both pointerup #2 and native dblclick fire on the same gesture!
+  function showWhisper(idx) {
+    if (idx < 0 || idx >= PLANET_ORBITS.length) return
+    if (openIdx === idx) return
+    openIdx = idx
+    whisperOpenedAt = performance.now()
+    constellationPulseBoost = 1.0
+    pillEls.forEach((el, i) => { el.dataset.open = String(i === idx) })
+    renderWhisperContent(idx)
+    whisperEl.dataset.visible = 'true'
+
+    const pt = orbitLocalPos(PLANET_ORBITS[idx], currentPlanetAngles[idx])
+    // Account for GALAXY_ROLL when solving front-facing yaw so selected card glides naturally near center-front!
+    const cr = Math.cos(GALAXY_ROLL), sr = Math.sin(GALAXY_ROLL)
+    const rx = pt.x * cr - pt.y * sr
+    const desiredYaw = Math.atan2(-rx, pt.z)
+    const dy = shortestAngleDelta(rotYaw, desiredYaw)
+    const dp = shortestAngleDelta(rotPitch, PITCH_REST)
+    targetFocusYaw = rotYaw + dy * 0.90
+    targetFocusPitch = rotPitch + dp
+    velYaw = 0
+    velPitch = 0
+    playSleepTalkInterval(idx, coords[idx] ? coords[idx].x : cw * 0.5)
+  }
+
+  // Alias kept for hash-route openers (#zh:claude, etc.)
+  function openWhisper(idx) {
+    showWhisper(idx)
+  }
+
+  function closeWhisper() {
+    if (openIdx < 0) return
+    openIdx = -1
+    whisperClosedAt = performance.now()
+    targetFocusYaw = null
+    targetFocusPitch = null
+    whisperEl.dataset.visible = 'false'
+    pillEls.forEach((el) => { el.dataset.open = 'false' })
+  }
+
+  whisperQuote.addEventListener('click', () => {
+    if (openIdx < 0) return
+    dreamLineCursor[openIdx] = (dreamLineCursor[openIdx] + 1) % 3
+    constellationPulseBoost = 0.85
+    renderWhisperContent(openIdx)
+    triggerDreamMallet((PLANET_ORBITS[openIdx] ? PLANET_ORBITS[openIdx].baseNote : openIdx) + 2, { velocity: 0.48, brightness: 0.65 })
+  })
+
+  function closestEl(target, selector) {
+    return (target && typeof target.closest === 'function') ? target.closest(selector) : null
+  }
+
+  function isInteractiveUI(target) {
+    return Boolean(closestEl(target, '.sleeper-pill, .dream-whisper, .hud-top, .hud-corner-right, .site-backdrop'))
+  }
+
+  function handlePillTapUp(idx, clientX) {
+    const now = performance.now()
+    lastPillPointerAt = now
+    if (openIdx === idx) {
+      // Single-tapping the already-open capsule dismisses its sleep-talk bubble (guarded against opening bounce)
+      if (now - whisperOpenedAt > 360) {
+        closeWhisper()
+        lastTapTime = 0
+        lastTapIdx = -1
+      }
+      return
+    }
+    if (lastTapIdx === idx && (now - lastTapTime) < 500) {
+      if (pendingSingleTapTimer) {
+        clearTimeout(pendingSingleTapTimer)
+        pendingSingleTapTimer = null
+      }
+      lastTapTime = 0
+      lastTapIdx = -1
+      showWhisper(idx)
+    } else {
+      lastTapTime = now
+      lastTapIdx = idx
+      if (pendingSingleTapTimer) clearTimeout(pendingSingleTapTimer)
+      pendingSingleTapTimer = setTimeout(() => {
+        pendingSingleTapTimer = null
+        const base = PLANET_ORBITS[idx].baseNote
+        const pan = ((clientX / Math.max(1, cw)) * 2 - 1) * 0.38
+        triggerDreamMallet(base, { velocity: 0.34, pan, brightness: 0.42 })
+      }, 260)
+    }
+  }
+
+  window.addEventListener('pointerdown', (e) => {
+    if (closestEl(e.target, '.hud-top, .dream-whisper, .hud-corner-right, .site-backdrop')) return
+    if (typeof e.button === 'number' && e.button !== 0) return
+    const startPill = closestEl(e.target, '.sleeper-pill')
+    downPillIdx = startPill ? Number(startPill.dataset.idx) : -1
+    if (downPillIdx >= 0) lastPillPointerAt = performance.now()
+    isPointerDown = true
+    pointerMoved = false
+    downPX = e.clientX
+    downPY = e.clientY
+    lastPX = e.clientX
+    lastPY = e.clientY
+    accumDragArc = 0
+  })
+
+  window.addEventListener('pointermove', (e) => {
+    mouseX = (e.clientX / Math.max(1, cw)) * 2 - 1
+    mouseY = (e.clientY / Math.max(1, ch)) * 2 - 1
+    if (!isPointerDown) return
+    const dx = e.clientX - lastPX
+    const dy = e.clientY - lastPY
+    lastPX = e.clientX
+    lastPY = e.clientY
+
+    const totalDist = Math.hypot(e.clientX - downPX, e.clientY - downPY)
+    const dragThreshold = downPillIdx >= 0 ? 14 : 9
+    // Keep scene 100% still inside tap deadzone so double-tapping a floating capsule never slips!
+    if (!pointerMoved) {
+      if (totalDist <= dragThreshold) return
+      pointerMoved = true
+      targetFocusYaw = null
+      targetFocusPitch = null
+      backCanvas.classList.add('dragging')
+      if (openIdx >= 0) closeWhisper()
+    }
+
+    const stepDist = Math.hypot(dx, dy)
+    const upSign = Math.cos(rotPitch) >= 0 ? 1 : -1
+    velYaw = dx * 0.0052 * upSign
+    velPitch = dy * 0.0046
+    rotYaw += velYaw
+    rotPitch += velPitch
+    trailBoost = Math.min(1.0, trailBoost + stepDist * 0.018)
+
+    accumDragArc += stepDist
+    const nowDrag = performance.now()
+    if (accumDragArc > 340 && (nowDrag - lastDragChimeMs) > 1450) {
+      accumDragArc = 0
+      lastDragChimeMs = nowDrag
+      const step = dx >= 0 ? 1 : -1
+      const pitchRegister = Math.round((1 - (e.clientY / Math.max(1, ch))) * 3)
+      noteCursor = (noteCursor + step + DREAM_LYDIAN_SCALE.length) % 7
+      const pan = ((e.clientX / Math.max(1, cw)) * 2 - 1) * 0.42
+      triggerDreamMallet(noteCursor + pitchRegister, { velocity: 0.30, pan, brightness: 0.28 })
+    }
+  })
+
+  function releasePointer(e) {
+    if (!isPointerDown) return
+    const wasMoved = pointerMoved
+    const capturedPillIdx = downPillIdx
+    isPointerDown = false
+    downPillIdx = -1
+    backCanvas.classList.remove('dragging')
+    if (wasMoved) return
+
+    const upPill = closestEl(e.target, '.sleeper-pill')
+    const resolvedPillIdx = upPill ? Number(upPill.dataset.idx) : capturedPillIdx
+    if (resolvedPillIdx >= 0) {
+      handlePillTapUp(resolvedPillIdx, e.clientX)
+    } else if (!isInteractiveUI(e.target) && (performance.now() - whisperOpenedAt > 360)) {
+      closeWhisper()
+    }
+  }
+  window.addEventListener('pointerup', releasePointer)
+  window.addEventListener('pointercancel', () => {
+    isPointerDown = false
+    downPillIdx = -1
+    backCanvas.classList.remove('dragging')
+  })
+
+  // Fallback empty-space dismissal (guarded by lastPillPointerAt & whisperOpenedAt so a gliding capsule never self-dismisses!)
+  window.addEventListener('click', (e) => {
+    const now = performance.now()
+    if (!pointerMoved && openIdx >= 0 && !isInteractiveUI(e.target) && (now - lastPillPointerAt > 450) && (now - whisperOpenedAt > 450)) {
+      closeWhisper()
+    }
+  })
+  window.addEventListener('dblclick', (e) => {
+    const now = performance.now()
+    if (openIdx >= 0 && !isInteractiveUI(e.target) && (now - lastPillPointerAt > 450) && (now - whisperOpenedAt > 450)) {
+      closeWhisper()
+    }
+  })
+
+  window.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    targetZoom = Math.max(0.84, Math.min(1.24, targetZoom - e.deltaY * 0.00045))
+  }, { passive: false })
+
+  pillEls.forEach((el) => {
+    const idx = Number(el.dataset.idx)
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation()
+      e.preventDefault()
+      if (pointerMoved) return
+      const now = performance.now()
+      lastPillPointerAt = now
+      if (now - whisperClosedAt < 360) return
+      if (pendingSingleTapTimer) {
+        clearTimeout(pendingSingleTapTimer)
+        pendingSingleTapTimer = null
+      }
+      showWhisper(idx)
+    })
+  })
+
+  resetBtn.addEventListener('click', () => {
+    closeWhisper()
+    targetFocusYaw = rotYaw + shortestAngleDelta(rotYaw, 0.0)
+    targetFocusPitch = rotPitch + shortestAngleDelta(rotPitch, PITCH_REST)
+    targetZoom = 1.0
+    triggerDreamMallet(0, { velocity: 0.38, brightness: 0.50 })
+    setTimeout(() => { targetFocusYaw = null; targetFocusPitch = null }, 850)
+  })
+
+  function setOverviewOpen(flag) {
+    siteBackdrop.dataset.open = String(flag)
+    if (flag) {
+      closeWhisper()
+      triggerDreamMallet(4, { velocity: 0.36, brightness: 0.58 })
+    }
+  }
+  aboutBtn.addEventListener('click', () => {
+    setOverviewOpen(siteBackdrop.dataset.open !== 'true')
+  })
+  sheetClose.addEventListener('click', () => setOverviewOpen(false))
+  siteBackdrop.addEventListener('click', (e) => {
+    if (e.target === siteBackdrop) setOverviewOpen(false)
+  })
+  sheetCopyBtn.addEventListener('click', () => {
+    const cmd = 'npx github:Cliping2077/somnia install'
+    const done = () => {
+      sheetCopyBtn.dataset.copied = 'true'
+      sheetCopyBtn.textContent = I18N[lang].sheetCopied
+      triggerDreamMallet(7, { velocity: 0.44, brightness: 0.70 })
+      if (sheetCopyTimer) clearTimeout(sheetCopyTimer)
+      sheetCopyTimer = setTimeout(() => {
+        sheetCopyTimer = null
+        sheetCopyBtn.dataset.copied = 'false'
+        sheetCopyBtn.textContent = I18N[lang].sheetCopy
+      }, 1600)
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(done).catch(() => fallbackCopy(cmd, done))
+    } else {
+      fallbackCopy(cmd, done)
+    }
+  })
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeWhisper()
+      setOverviewOpen(false)
+    }
+  })
+
+  whisperCopy.addEventListener('click', () => {
+    if (openIdx < 0) return
+    const txt = I18N[lang].items[openIdx].cmd
+    const done = () => {
+      whisperCopy.dataset.copied = 'true'
+      whisperCopy.textContent = I18N[lang].copied
+      triggerDreamMallet(7, { velocity: 0.46, brightness: 0.70 })
+      if (copyTimer) clearTimeout(copyTimer)
+      copyTimer = setTimeout(() => {
+        copyTimer = null
+        whisperCopy.dataset.copied = 'false'
+        whisperCopy.textContent = I18N[lang].copy
+      }, 1600)
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(() => fallbackCopy(txt, done))
+    } else {
+      fallbackCopy(txt, done)
+    }
+  })
+
+  function fallbackCopy(txt, cb) {
+    const ta = document.createElement('textarea')
+    ta.value = txt
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    try { document.execCommand('copy') } catch (_) {}
+    document.body.removeChild(ta)
+    cb()
+  }
+
+  langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh'
+    applyTexts()
+    triggerDreamMallet(4, { velocity: 0.36, brightness: 0.50 })
+    try { history.replaceState(null, '', '#' + lang) } catch (_) {}
+  })
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn
+    applyTexts()
+    if (soundOn) {
+      triggerDreamMallet(4, { velocity: 0.42, brightness: 0.60, bypassThrottle: true })
+    }
+  })
+
+  function applyHashRoute(isInitial) {
+    const raw = (location.hash || '').replace(/^#/, '').trim().toLowerCase()
+    if (!raw) return
+    const [hL, hK] = raw.split(':')
+    if (hL === 'en' || hL === 'zh') {
+      lang = hL
+      applyTexts()
+    } else if (Object.prototype.hasOwnProperty.call(ALIAS_MAP, hL)) {
+      if (isInitial) setTimeout(() => openWhisper(ALIAS_MAP[hL]), 160)
+      else openWhisper(ALIAS_MAP[hL])
+    }
+    if (hK && Object.prototype.hasOwnProperty.call(ALIAS_MAP, hK)) {
+      if (isInitial) setTimeout(() => openWhisper(ALIAS_MAP[hK]), 160)
+      else openWhisper(ALIAS_MAP[hK])
+    }
+  }
+  applyTexts()
+  applyHashRoute(true)
+  window.addEventListener('hashchange', () => applyHashRoute(false))
+
+  function ease(x) {
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
+  }
+
+  function renderGalaxyPass(ctxObj, passSign, t, yaw, pitch, camZ, fovScale, aspect) {
+    const gl = ctxObj.gl
+    gl.clearColor(0.0, 0.0, 0.0, 0.0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+
+    gl.useProgram(ctxObj.diskProg)
+    gl.bindBuffer(gl.ARRAY_BUFFER, ctxObj.diskBuf)
+    gl.disableVertexAttribArray(ctxObj.saMeta)
+    gl.disableVertexAttribArray(ctxObj.saCol)
+    gl.enableVertexAttribArray(ctxObj.dAttr)
+    gl.vertexAttribPointer(ctxObj.dAttr, 4, gl.FLOAT, false, 16, 0)
+
+    gl.uniform1f(ctxObj.du.uTime, t)
+    gl.uniform1f(ctxObj.du.uYaw, yaw)
+    gl.uniform1f(ctxObj.du.uPitch, pitch)
+    gl.uniform1f(ctxObj.du.uRoll, GALAXY_ROLL)
+    gl.uniform1f(ctxObj.du.uCamZ, camZ)
+    gl.uniform1f(ctxObj.du.uFovScale, fovScale)
+    gl.uniform1f(ctxObj.du.uAspect, aspect)
+    gl.uniform1f(ctxObj.du.uPassSign, passSign)
+    gl.drawArrays(gl.TRIANGLES, 0, DISK_VERT_COUNT)
+
+    gl.useProgram(ctxObj.starProg)
+    gl.bindBuffer(gl.ARRAY_BUFFER, ctxObj.starBuf)
+    const stride = VERT_STRIDE * 4
+    gl.enableVertexAttribArray(ctxObj.saPos)
+    gl.vertexAttribPointer(ctxObj.saPos, 3, gl.FLOAT, false, stride, 0)
+    gl.enableVertexAttribArray(ctxObj.saMeta)
+    gl.vertexAttribPointer(ctxObj.saMeta, 3, gl.FLOAT, false, stride, 12)
+    gl.enableVertexAttribArray(ctxObj.saCol)
+    gl.vertexAttribPointer(ctxObj.saCol, 4, gl.FLOAT, false, stride, 24)
+
+    gl.uniform1f(ctxObj.su.uTime, t)
+    gl.uniform1f(ctxObj.su.uYaw, yaw)
+    gl.uniform1f(ctxObj.su.uPitch, pitch)
+    gl.uniform1f(ctxObj.su.uRoll, GALAXY_ROLL)
+    gl.uniform1f(ctxObj.su.uCamZ, camZ)
+    gl.uniform1f(ctxObj.su.uFovScale, fovScale)
+    gl.uniform1f(ctxObj.su.uAspect, aspect)
+    gl.uniform1f(ctxObj.su.uViewportH, Math.min(cw, ch))
+    gl.uniform1f(ctxObj.su.uDpr, dpr)
+    gl.uniform1f(ctxObj.su.uPassSign, passSign)
+    gl.drawArrays(gl.POINTS, 0, TOTAL_GAL_STARS)
+  }
+
+
+  function tick(nowMs) {
+    const liveW = window.innerWidth || document.documentElement.clientWidth || 0
+    const liveH = window.innerHeight || document.documentElement.clientHeight || 0
+    if (liveW < 60 || liveH < 60) {
+      requestAnimationFrame(tick)
+      return
+    }
+    if (Math.abs(liveW - cw) > 1 || Math.abs(liveH - ch) > 1) {
+      resizeCanvases()
+    }
+
+    const dt = lastFrameMs > 0 ? Math.min(0.05, Math.max(0.002, (nowMs - lastFrameMs) / 1000)) : 0.016
+    lastFrameMs = nowMs
+    const t = nowMs / 1000
+
+    smoothMX += (mouseX - smoothMX) * 0.045
+    smoothMY += (mouseY - smoothMY) * 0.045
+
+    if (!isPointerDown) {
+      if (targetFocusYaw !== null && targetFocusPitch !== null) {
+        const camFollow = 1 - Math.exp(-3.4 * dt)
+        rotYaw += (targetFocusYaw - rotYaw) * camFollow
+        rotPitch += (targetFocusPitch - rotPitch) * camFollow
+      } else {
+        velYaw = velYaw * 0.945 + 0.00032 * 0.055
+        velPitch *= 0.93
+        rotYaw += velYaw
+        rotPitch += velPitch
+      }
+    }
+
+    const effYaw = rotYaw + smoothMX * 0.035
+    const effPitch = rotPitch + smoothMY * 0.022
+    camZoom += (targetZoom - camZoom) * 0.1
+    const camZ = 5.85 / camZoom
+
+    // Update lagged trail angles for smooth curved rotational star-trails!
+    trailYaw += (effYaw - trailYaw) * 0.13
+    trailPitch += (effPitch - trailPitch) * 0.13
+    trailBoost *= 0.92
+    constellationPulseBoost *= 0.96
+
+    const dYaw = effYaw - trailYaw
+    const dPitch = effPitch - trailPitch
+    const angDelta = Math.hypot(dYaw, dPitch)
+    const trailStrength = Math.min(1.0, Math.max(0, (angDelta - 0.0025) * 9.5) + trailBoost * 0.55)
+
+    // ========================================================================
+    // Layer 0 (#cosmos-ambient-canvas): Surrounding Deep-Field Cosmos!
+    // ========================================================================
+    const skyGrd = ambientCtx.createLinearGradient(0, 0, cw * 0.4, ch)
+    skyGrd.addColorStop(0.0, '#050612')
+    skyGrd.addColorStop(0.52, '#090b1d')
+    skyGrd.addColorStop(1.0, '#070918')
+    ambientCtx.globalCompositeOperation = 'source-over'
+    ambientCtx.globalAlpha = 1
+    ambientCtx.fillStyle = skyGrd
+    ambientCtx.fillRect(0, 0, cw, ch)
+
+    ambientCtx.save()
+    ambientCtx.globalCompositeOperation = 'screen'
+
+    // 0a. Soft Peripheral Nebula Drift Clouds in 3D Outer Space
+    OUTER_DRIFT_CLOUDS.forEach((hc) => {
+      const pr = project3D(hc.x, hc.y, hc.z, camZ, effYaw * 0.65, effPitch * 0.65, 0)
+      if (pr.dz < 0.8) return
+      const rPx = hc.rad * pr.persp
+      ambientCtx.globalAlpha = hc.alpha * 0.58
+      ambientCtx.drawImage(hc.sp, pr.sx - rPx, pr.sy - rPx, rPx * 2, rPx * 2)
+    })
+
+
+
+    // 0c. 320 Outer 3D Stars + Silky Curved Drag Star-Trails ("拖动的时候会有一点淡淡的星轨")
+    ambientCtx.globalAlpha = 1
+    AMBIENT_TRAIL_STARS.forEach((st) => {
+      const pr = project3D(st.x, st.y, st.z, camZ, effYaw, effPitch, 0)
+      if (pr.dz < 0.75) return
+      const tw = 0.52 + 0.48 * Math.sin(t * 1.45 + st.twPh)
+      const a = st.alpha * tw
+
+      if (st.hasTrail && trailStrength > 0.025 && angDelta > 0.0018) {
+        drawCurvedStarTrail(
+          ambientCtx, st.x, st.y, st.z, camZ,
+          effYaw - dYaw * 1.45, effPitch - dPitch * 1.45, effYaw, effPitch,
+          0, st.rgb, Math.min(0.28, a * trailStrength * 0.68), Math.max(0.65, st.size * 0.75)
+        )
+      }
+
+      ambientCtx.fillStyle = 'rgba(' + st.rgb + ',' + a.toFixed(3) + ')'
+      ambientCtx.beginPath()
+      ambientCtx.arc(pr.sx, pr.sy, st.size, 0, Math.PI * 2)
+      ambientCtx.fill()
+    })
+
+    // 0d. 8 Ephemeral Breathing Micro-Constellations ("偶尔有一点星星连线的那种小感觉")
+    CONSTELLATIONS.forEach((con) => {
+      // Slow 18-second poetic cycle: only active during phase 0.00..0.38 so 1-2 constellations whisper at a time!
+      const cyc = ((t / 18.0) + con.cycleOffset) % 1.0
+      let env = 0
+      let drawProgress = 1
+      if (cyc < 0.12) {
+        env = ease(cyc / 0.12)
+        drawProgress = cyc / 0.12
+      } else if (cyc < 0.27) {
+        env = 1.0
+        drawProgress = 1.0
+      } else if (cyc < 0.40) {
+        env = 1.0 - ease((cyc - 0.27) / 0.13)
+        drawProgress = 1.0
+      }
+      env = Math.min(1.0, env + constellationPulseBoost * 0.35)
+
+      const pts = con.stars.map((s) => project3D(s.x, s.y, s.z, camZ, effYaw, effPitch, 0))
+      if (pts.some((p) => p.dz < 0.9)) return
+
+      // Always render the constellation's anchor stars subtly; brighten gently when connecting!
+      pts.forEach((p, si) => {
+        const baseStarA = 0.24 + env * 0.42
+        ambientCtx.fillStyle = 'rgba(' + con.rgb + ',' + baseStarA.toFixed(3) + ')'
+        ambientCtx.beginPath()
+        ambientCtx.arc(p.sx, p.sy, 1.25 + env * 0.55, 0, Math.PI * 2)
+        ambientCtx.fill()
+        if (env > 0.18 && (si === 0 || si === pts.length - 1 || si === 1)) {
+          drawStarGlint(ambientCtx, p.sx, p.sy, 3.0 + env * 2.0, con.rgb, env * 0.28)
+        }
+      })
+
+      if (env > 0.015) {
+        const totalEdges = con.edges.length
+        const scaledProg = drawProgress * totalEdges
+        ambientCtx.lineWidth = 0.65
+        ambientCtx.strokeStyle = 'rgba(' + con.rgb + ',' + (env * 0.155).toFixed(3) + ')'
+        con.edges.forEach(([iA, iB], ei) => {
+          const segFrac = Math.max(0, Math.min(1, scaledProg - ei))
+          if (segFrac <= 0.001) return
+          const pA = pts[iA]
+          const pB = pts[iB]
+          ambientCtx.beginPath()
+          ambientCtx.moveTo(pA.sx, pA.sy)
+          ambientCtx.lineTo(lerp(pA.sx, pB.sx, segFrac), lerp(pA.sy, pB.sy, segFrac))
+          ambientCtx.stroke()
+        })
+      }
+    })
+
+    ambientCtx.restore()
+
+    // ========================================================================
+    // Layers 1 & 3: Central 3D Gossamer Galactic Disk + 25,500 Pastel Stars
+    // ========================================================================
+    const fov = cw < 740 ? 52 : 42
+    const fovScale = 1.0 / Math.tan((fov * Math.PI) / 360)
+    const aspect = cw / Math.max(1, ch)
+
+    if (glBack && glFront) {
+      renderGalaxyPass(glBack,  -1.0, t, effYaw, effPitch, camZ, fovScale, aspect)
+      renderGalaxyPass(glFront, +1.0, t, effYaw, effPitch, camZ, fovScale, aspect)
+    } else if (fbBackCtx && fbFrontCtx) {
+      fbBackCtx.clearRect(0, 0, cw, ch)
+      fbFrontCtx.clearRect(0, 0, cw, ch)
+      for (let i = 0; i < TOTAL_GAL_STARS; i += 14) {
+        const b = i * VERT_STRIDE
+        const ang = starData[b + 1] - t * starData[b + 3]
+        const wx = Math.cos(ang) * starData[b]
+        const wy = starData[b + 2]
+        const wz0 = Math.sin(ang) * starData[b]
+        const pr = project3D(wx, wy, wz0, camZ, effYaw, effPitch, GALAXY_ROLL)
+        const c = pr.wz > 0 ? fbFrontCtx : fbBackCtx
+        const rC = Math.round(starData[b + 6] * 255)
+        const gC = Math.round(starData[b + 7] * 255)
+        const bC = Math.round(starData[b + 8] * 255)
+        c.fillStyle = 'rgba(' + rC + ',' + gC + ',' + bC + ',' + (starData[b + 9] * 0.8).toFixed(3) + ')'
+        c.beginPath()
+        c.arc(pr.sx, pr.sy, 1.3, 0, Math.PI * 2)
+        c.fill()
+      }
+    }
+
+    // ========================================================================
+    // Layer 4 (#wake-front-canvas): Capsule Wakes + Foreground Galaxy Drag Trails
+    // ========================================================================
+    wakeCtx.clearRect(0, 0, cw, ch)
+
+    if (trailStrength > 0.03 && angDelta > 0.0018) {
+      GALAXY_TRAIL_ANCHORS.forEach((gt) => {
+        const a = gt.ang - t * gt.speed
+        const lx = Math.cos(a) * gt.r
+        const lz = Math.sin(a) * gt.r
+        drawCurvedStarTrail(
+          wakeCtx, lx, gt.y, lz, camZ,
+          effYaw - dYaw * 1.35, effPitch - dPitch * 1.35, effYaw, effPitch,
+          GALAXY_ROLL, gt.rgb, Math.min(0.22, gt.alpha * trailStrength * 0.60), 0.85
+        )
+      })
+    }
+
+    // Unified orbital angular speed + tiny bounded harmonic libration -> ZERO bunching or traffic jams ever!
+    let frozenSimTime = tick.frozenTime || 0
+    if (openIdx < 0) {
+      frozenSimTime = t
+      tick.frozenTime = t
+    }
+    PLANET_ORBITS.forEach((orb, idx) => {
+      currentPlanetAngles[idx] = orb.phase - frozenSimTime * UNIFIED_ORBIT_SPEED + Math.sin(frozenSimTime * 0.32 + idx * 1.3) * orb.libration
+      const curA = currentPlanetAngles[idx]
+      const steps = 22
+      let prev = null
+      for (let s = 0; s <= steps; s++) {
+        const frac = s / steps
+        const a = curA + frac * 0.65
+        const loc = orbitLocalPos(orb, a)
+        const pr = project3D(loc.x, loc.y, loc.z, camZ, effYaw, effPitch, GALAXY_ROLL)
+        if (prev) {
+          const fade = Math.pow(1 - frac, 2.3) * (pr.wz > 0 ? 0.18 : 0.08)
+          wakeCtx.strokeStyle = 'rgba(' + orb.rim[0] + ',' + orb.rim[1] + ',' + orb.rim[2] + ',' + fade.toFixed(3) + ')'
+          wakeCtx.lineWidth = 0.7 + (1 - frac) * 1.1
+          wakeCtx.beginPath()
+          wakeCtx.moveTo(prev.sx, prev.sy)
+          wakeCtx.lineTo(pr.sx, pr.sy)
+          wakeCtx.stroke()
+        }
+        prev = pr
+      }
+    })
+
+    const coreProj = project3D(0, 0, 0, camZ, effYaw, effPitch, GALAXY_ROLL)
+    const cx = coreProj.sx
+    const cy = coreProj.sy
+
+    // 1. Project true 3D orbital anchor positions & smoothly spring-ease each capsule's focus pull (zero sudden jumps!)
+    const baseAnchors = pillEls.map((_, i) => {
+      const orb = PLANET_ORBITS[i]
+      const loc = orbitLocalPos(orb, currentPlanetAngles[i])
+      const bobY = Math.sin(t * 1.05 + i * 1.4) * 0.024
+      const pr = project3D(loc.x, loc.y + bobY, loc.z, camZ, effYaw, effPitch, GALAXY_ROLL)
+      const depthNorm = Math.max(0, Math.min(1, (pr.wz + 2.0) / 4.0))
+
+      // Smooth critically-damped spring on focus state (0 <-> 1 over ~1.0s, zero snap!)
+      const sp = pillSpring[i]
+      const focusTarget = openIdx === i ? 1.0 : 0.0
+      const fOmega = 3.2
+      const fAccel = (focusTarget - sp.focus) * (fOmega * fOmega) - 2.08 * fOmega * sp.focusVel
+      sp.focusVel += fAccel * dt
+      sp.focus = Math.max(0, Math.min(1, sp.focus + sp.focusVel * dt))
+
+      const baseScale = 0.85 + 0.15 * depthNorm
+      const focusScale = Math.max(0.98, baseScale * 1.03)
+      const scale = lerp(baseScale, focusScale, sp.focus) * Math.min(1.06, Math.max(0.88, camZoom))
+
+      const ax = lerp(pr.sx, cw * 0.50, 0.38 * sp.focus)
+      const ay = lerp(pr.sy, ch * 0.63, 0.36 * sp.focus)
+      return { ax, ay, wz: pr.wz, depthNorm, scale }
+    })
+
+    // 2. Compute target anti-overlap & bubble-parting offsets (separate from 3D rotation so galaxy drag stays locked to stars while repulsion floats slowly like water!)
+    const pillDims = pillEls.map((el, idx) => ({
+      w: (el.offsetWidth || 260) * baseAnchors[idx].scale,
+      h: (el.offsetHeight || 54) * baseAnchors[idx].scale,
+    }))
+    const workPts = baseAnchors.map((b) => ({ x: b.ax, y: b.ay, contact: 0, sway: 0 }))
+
+    const gapX = cw < 720 ? 18 : 34
+    const gapY = cw < 720 ? 14 : 22
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < workPts.length; i++) {
+        for (let j = i + 1; j < workPts.length; j++) {
+          const reqX = (pillDims[i].w + pillDims[j].w) * 0.5 + gapX
+          const reqY = (pillDims[i].h + pillDims[j].h) * 0.5 + gapY
+          let dx = workPts[j].x - workPts[i].x
+          let dy = workPts[j].y - workPts[i].y
+          if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+            dx = (j - i) * 2.0
+            dy = (j % 2 === 0 ? 1 : -1) * 2.0
+          }
+          const nx = dx / reqX
+          const ny = dy / reqY
+          const distEll = Math.hypot(nx, ny)
+          if (distEll < 1.0 && distEll > 0.0001) {
+            const overlap = 1.0 - distEll
+            const push = overlap * 0.46
+            const ux = (nx / distEll) * reqX * push
+            const uy = (ny / distEll) * reqY * push
+            workPts[i].contact = Math.min(1, workPts[i].contact + overlap * 0.7)
+            workPts[j].contact = Math.min(1, workPts[j].contact + overlap * 0.7)
+            workPts[i].sway = Math.max(-1.3, Math.min(1.3, workPts[i].sway - (nx * ny >= 0 ? 1 : -1) * overlap * 1.1))
+            workPts[j].sway = Math.max(-1.3, Math.min(1.3, workPts[j].sway + (nx * ny >= 0 ? 1 : -1) * overlap * 1.1))
+            if (openIdx === i) {
+              workPts[j].x += ux * 1.8; workPts[j].y += uy * 1.8
+            } else if (openIdx === j) {
+              workPts[i].x -= ux * 1.8; workPts[i].y -= uy * 1.8
+            } else {
+              workPts[i].x -= ux; workPts[i].y -= uy
+              workPts[j].x += ux; workPts[j].y += uy
+            }
+          }
+        }
+      }
+    }
+
+    // Full whisper-bubble bounding-box parting (pushes neighboring capsules completely clear of the 350px bubble!)
+    if (openIdx >= 0) {
+      const anc = workPts[openIdx]
+      const bScale = baseAnchors[openIdx].scale
+      const bBelow = anc.y < 195
+      const bX = Math.max(Math.min(190, cw * 0.32), Math.min(Math.max(cw * 0.5, cw - Math.min(190, cw * 0.32)), anc.x))
+      const bY = bBelow
+        ? Math.min(ch - 145, anc.y + 48 * bScale)
+        : Math.max(152, anc.y - 46 * bScale)
+      const bW = Math.min(350, cw - 36)
+      const bH = whisperEl.offsetHeight || 118
+      const bCenterY = bBelow ? (bY + bH * 0.5) : (bY - bH * 0.5)
+
+      for (let i = 0; i < workPts.length; i++) {
+        if (i === openIdx) continue
+        const clearX = (bW + pillDims[i].w) * 0.5 + 24
+        const clearY = (bH + pillDims[i].h) * 0.5 + 20
+        let dx = workPts[i].x - bX
+        let dy = workPts[i].y - bCenterY
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = -2
+        const nx = dx / clearX
+        const ny = dy / clearY
+        const d = Math.hypot(nx, ny)
+        if (d < 1.0 && d > 0.0001) {
+          const push = (1.0 - d) * 0.88
+          workPts[i].x += (nx / d) * clearX * push
+          workPts[i].y += (ny / d) * clearY * push
+          workPts[i].contact = Math.min(1, workPts[i].contact + (1.0 - d) * 0.65)
+        }
+      }
+    }
+
+    // 3. Critically-damped viscous underwater spring on repulsion offsets (omega = 2.15 rad/s -> dreamy ~1.25s slow float!)
+    const springOmega = 2.15
+    const springZeta = 1.12
+    const auxFollow = 1 - Math.exp(-3.0 * dt)
+
+    pillEls.forEach((el, i) => {
+      const orb = PLANET_ORBITS[i]
+      const base = baseAnchors[i]
+      const wp = workPts[i]
+      const sp = pillSpring[i]
+
+      // Viewport safe bounds applied to desired position before computing target offset
+      const halfW = (pillDims[i] ? pillDims[i].w * 0.5 : 135) + 16
+      const padX = Math.min(halfW, cw * 0.42)
+      const padTop = Math.min(82, ch * 0.16)
+      const padBot = Math.min(72, ch * 0.14)
+      const clampedX = Math.max(padX, Math.min(Math.max(padX, cw - padX), wp.x))
+      const clampedY = Math.max(padTop, Math.min(Math.max(padTop, ch - padBot), wp.y))
+
+      const desOx = clampedX - base.ax
+      const desOy = clampedY - base.ay
+
+      if (!tick.springPrimed) {
+        sp.ox = desOx; sp.oy = desOy; sp.vx = 0; sp.vy = 0
+      } else {
+        const axSpring = (desOx - sp.ox) * (springOmega * springOmega) - 2.0 * springZeta * springOmega * sp.vx
+        const aySpring = (desOy - sp.oy) * (springOmega * springOmega) - 2.0 * springZeta * springOmega * sp.vy
+        sp.vx += axSpring * dt
+        sp.vy += aySpring * dt
+        sp.ox += sp.vx * dt
+        sp.oy += sp.vy * dt
+      }
+
+      sp.tiltDeg += ((openIdx === i ? 0 : wp.sway) - sp.tiltDeg) * auxFollow
+      sp.contactGlow += (wp.contact - sp.contactGlow) * auxFollow
+
+      const sx = base.ax + sp.ox
+      const sy = base.ay + sp.oy
+      const depthNorm = base.depthNorm
+      const scale = base.scale
+
+      const isBehindCore = base.wz < 0
+      const baseOp = isBehindCore
+        ? (0.56 + 0.30 * depthNorm)
+        : (0.78 + 0.22 * depthNorm)
+      const dimOther = 1.0 - 0.40 * (openIdx >= 0 && openIdx !== i ? pillSpring[openIdx].focus : 0)
+      const opacity = baseOp * dimOther
+      const blurPx = depthNorm < 0.34 ? ((0.34 - depthNorm) * 2.6) : 0
+
+      const zIdx = openIdx === i
+        ? 180
+        : (base.wz >= 0 ? Math.round(60 + depthNorm * 38) : Math.round(15 + depthNorm * 30))
+
+      const toStarX = cx - sx
+      const toStarY = cy - sy
+      const sheenDeg = (Math.atan2(toStarY, toStarX) * (180 / Math.PI) + 90).toFixed(1)
+      // Subtle soap-bubble contact rim glow when gently parting (keeps text 100% crisp, zero ugly squish!)
+      const rimAlpha = Math.min(0.58, 0.16 + 0.28 * Math.pow(depthNorm, 1.2) + sp.contactGlow * 0.11).toFixed(3)
+      const glowAlpha = Math.min(0.28, 0.04 + 0.12 * Math.pow(depthNorm, 1.5) + sp.contactGlow * 0.05).toFixed(3)
+      const surfAlpha = (0.05 + 0.046 * depthNorm).toFixed(3)
+
+      el.style.setProperty('--sheen-deg', sheenDeg + 'deg')
+      el.style.setProperty('--rim-alpha', rimAlpha)
+      el.style.setProperty('--glow-alpha', glowAlpha)
+      el.style.setProperty('--surface-alpha', surfAlpha)
+      el.style.setProperty('--rim-r', String(orb.rim[0]))
+      el.style.setProperty('--rim-g', String(orb.rim[1]))
+      el.style.setProperty('--rim-b', String(orb.rim[2]))
+
+      el.style.zIndex = String(zIdx)
+      el.style.opacity = opacity.toFixed(3)
+      el.style.filter = blurPx > 0.15 ? 'blur(' + blurPx.toFixed(2) + 'px)' : 'none'
+      el.style.transform =
+        'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%, -50%) rotate(' +
+        sp.tiltDeg.toFixed(2) + 'deg) scale(' + scale.toFixed(3) + ')'
+
+      coords[i].x = sx
+      coords[i].y = sy
+      coords[i].scale = scale
+    })
+    tick.springPrimed = true
+
+    if (openIdx >= 0) {
+      const a = coords[openIdx]
+      const below = a.y < 195
+      const bx = Math.max(Math.min(190, cw * 0.32), Math.min(Math.max(cw * 0.5, cw - Math.min(190, cw * 0.32)), a.x))
+      const by = below
+        ? Math.min(ch - 145, a.y + 48 * a.scale)
+        : Math.max(152, a.y - 46 * a.scale)
+      whisperEl.dataset.below = String(below)
+      whisperEl.style.left = bx.toFixed(1) + 'px'
+      whisperEl.style.top = by.toFixed(1) + 'px'
+    }
+
+    const cRoot = document.querySelector('[data-clawd-root]')
+    if (cRoot) {
+      const beat = Math.floor((t % 3.2) / 0.8)
+      const torso = cRoot.querySelector('[data-clawd-torso]')
+      torso.setAttribute('y', beat === 0 ? '15' : '16')
+      torso.setAttribute('height', beat === 0 ? '15' : '14')
+      cRoot.querySelector('[data-clawd-arms-eyes]').setAttribute('transform', beat === 0 ? 'translate(0, -1)' : 'translate(0, 0)')
+      cRoot.querySelector('[data-clawd-cap]').setAttribute('transform', beat === 0 ? 'translate(0, -1)' : 'translate(0, 0)')
+      cRoot.querySelector('[data-clawd-tassel]').setAttribute('transform', beat === 2 ? 'translate(-1, 0)' : 'translate(0, 0)')
+      const idx = beat === 0 ? 0 : (beat === 2 ? 2 : 1)
+      cRoot.querySelector('[data-snot="0"]').style.display = idx === 0 ? 'inline' : 'none'
+      cRoot.querySelector('[data-snot="1"]').style.display = idx === 1 ? 'inline' : 'none'
+      cRoot.querySelector('[data-snot="2"]').style.display = idx === 2 ? 'inline' : 'none'
+    }
+
+    const dot = document.querySelector('[data-codex-dot]')
+    if (dot) {
+      const b = 0.5 + 0.5 * Math.sin(t * 2.0)
+      dot.style.opacity = (0.35 + b * 0.65).toFixed(2)
+      dot.style.transform = 'scale(' + (0.78 + b * 0.34).toFixed(3) + ')'
+    }
+
+    const gemDots = document.querySelectorAll('[data-gem]')
+    const gemStar = document.querySelector('[data-gem-star]')
+    if (gemDots.length === 3 && gemStar) {
+      const u = (t % 6.0) / 6.0
+      let gather = 0
+      if (u >= 0.42 && u < 0.55) gather = ease((u - 0.42) / 0.13)
+      else if (u >= 0.55 && u < 0.87) gather = 1
+      else if (u >= 0.87) gather = 1 - ease((u - 0.87) / 0.13)
+      const xs = [4.4, 11.0, 17.6]
+      gemDots.forEach((d, idx) => {
+        d.setAttribute('cx', (xs[idx] + (11.0 - xs[idx]) * gather).toFixed(2))
+        d.setAttribute('cy', (10.0 + Math.sin(t * 2.6 - idx * 1.1) * 2.4 * (1 - gather)).toFixed(2))
+        d.setAttribute('r', Math.max(0.1, 2.1 * (1 - gather * 0.65)).toFixed(2))
+        d.setAttribute('opacity', (gather >= 0.85 ? 0 : 0.88 * (1 - gather * 0.7)).toFixed(2))
+      })
+      if (gather <= 0.15) gemStar.setAttribute('opacity', '0')
+      else {
+        const sway = Math.sin(t * 2.1)
+        const sc = (0.58 + 0.42 * gather) * (0.9 + 0.12 * (0.5 + 0.5 * sway))
+        gemStar.setAttribute('opacity', Math.min(1, (gather - 0.15) / 0.55).toFixed(2))
+        gemStar.setAttribute('transform', 'translate(11, 10) rotate(' + (sway * 22).toFixed(1) + ') scale(' + sc.toFixed(3) + ') translate(-11, -10)')
+      }
+    }
+
+    requestAnimationFrame(tick)
+  }
+
+  requestAnimationFrame(tick)
+})()
 </script>
 </body>
 </html>

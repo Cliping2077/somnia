@@ -22,4 +22,4 @@ Remove the extension in the browser’s extension manager.
 
 网页空闲约 10 分钟后，扩展会显示一行睡眠提示。它通过页面事件和可见元素判断活动状态，网站改版可能影响提示的位置和时机。扩展独立计时，即使未接入 Somnia 也能显示。它不读取本地记忆库、不发送对话数据，也不代表后台已完成整理。可在浏览器的扩展管理页面移除。
 
-MIT · [LICENSE](LICENSE)
+MIT (Adapter) & MPL-2.0 (Core) · [LICENSE](LICENSE)
