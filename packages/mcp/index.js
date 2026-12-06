@@ -12,6 +12,7 @@ import {
   resolveSomniaDir,
 } from './core.js'
 import { createEnvGenerator } from './llm.js'
+import { semanticFor } from './semantic.js'
 
 export const SERVER_NAME = 'somnia-memory'
 export const SERVER_VERSION = '1.3.2'
@@ -168,6 +169,8 @@ export function createMcpServer({
   locale = process.env.LANG || 'en',
   enableIdleTimer = true,
   cooldownMs = DREAM_COOLDOWN_MS,
+  // Optional local semantic recall: only when the user opted in (`somnia semantic on`) and the model is installed.
+  semantic = semanticFor(dir, { onError: (error) => process.stderr.write(`Somnia: ${error.message}\n`) }),
 } = {}) {
   const callerHost = normalizeHostId(host) || 'mcp'
   const envGenerator = generate !== undefined ? generate : allowProvider ? createEnvGenerator() : null
@@ -236,6 +239,7 @@ export function createMcpServer({
     now,
     access: { host: callerHost, scope: scopePath },
     generate: typeof envGenerator === 'function' || allowSampling ? compositeGenerator : undefined,
+    ...(semantic ? { semantic } : {}),
   })
 
   let frameCounter = 0

@@ -48,6 +48,7 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 - **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
 - **Offline multi-client ZIP**: [Download `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
 - **Dream Journal Web UI**: `npx github:Cliping2077/somnia ui` (add `--lang zh-CN` for Chinese).
+- **Optional semantic recall** (off by default): `npx github:Cliping2077/somnia semantic on` downloads a small local model (~31 MB) so a search can also find memories that use different words. Nothing leaves your computer. See [docs/semantic-recall.md](docs/semantic-recall.md).
 
 </details>
 

@@ -658,7 +658,7 @@ export function rehearseConsolidation(beforeEntries, candidateEntries, opResults
 
 export const OPS_SYSTEM = [
   'You perform sleep-time memory consolidation: transform raw conversation episodes into durable, temporally anchored, query-ready knowledge by applying operations. Never rewrite the store.',
-  'Input JSON: "existing" entries (id, section, text, scope, cues, status) and "episodes" (id, t, text, optional replayed).',
+  'Input JSON: "existing" entries (id, section, text, scope, cues; status is "foreground" unless shown, pinned/validTo only when set) and "episodes" (id, t, text, optional replayed). In a large store "existing" lists only the entries related to these episodes and the most recent ones; others are kept unchanged.',
   'Output a single JSON object: {"ops":[...]} and nothing else.',
   'Allowed ops:',
   '  {"op":"add","section":"identity|preferences|feedback|projects|procedures|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"what it does not cover"},"cues":["synonym","hypernym","alias","resolved date"],"episodes":["episode id"],"quote":"verbatim substring from a cited episode","confidence":0.8,"subject":"normalized_entity_attribute"}',
@@ -682,23 +682,81 @@ export const OPS_SYSTEM = [
   '- Keep entries concise, self-contained (always name the person/project explicitly), and factual. At most 20 ops.',
 ].join('\n')
 
-export function opsPrompt(memoryData, episodes, now = Date.now()) {
+// Consolidation input budget for existing memories. The model never sees fewer entries than before (80):
+// a store that fits is sent whole and in store order, in a compact form that drops default fields. Only a
+// larger store is cut, and then by relevance to this batch plus the most recently touched entries instead
+// of "the first 80", which in a long-lived store were the oldest ones. A smaller budget was tried and cut
+// input tokens by about a third, but in a real DeepSeek check it produced a duplicate memory, more output
+// and fewer prompt-cache hits, so it did not lower the bill.
+export const EXISTING_PROMPT_BUDGET = Object.freeze({ maxEntries: 80, maxChars: 24_000, perEpisode: 3, recent: 10 })
+
+const SELECT_STOPWORDS = new Set([...QUOTE_STOPWORDS, 'you', 'your', 'our', 'not', 'but', 'all', 'can', 'did', 'does', 'its', 'his', 'her', 'she', 'him', 'who', 'how', 'why', 'out', 'got', 'get', 'too', 'yeah', 'like', 'know', 'think', 'thanks', 'great'])
+const selectTokens = (value) => new Set((String(value || '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}_-]{2,}/gu) || []).filter((token) => !SELECT_STOPWORDS.has(token)))
+
+/** Prompt form of an existing entry: defaults are omitted (status foreground, not pinned, no end date). */
+export function compactEntry(entry) {
+  const scope = entry.scope && typeof entry.scope === 'object'
+    ? Object.fromEntries(Object.entries(entry.scope).filter(([, value]) => typeof value === 'string' && value.trim()))
+    : null
+  return {
+    id: entry.id,
+    section: entry.section,
+    text: String(entry.text).slice(0, 200),
+    ...(scope && Object.keys(scope).length > 0 ? { scope } : {}),
+    ...(Array.isArray(entry.cues) && entry.cues.length > 0 ? { cues: entry.cues.slice(0, 8) } : {}),
+    ...(entry.status && entry.status !== 'foreground' ? { status: entry.status } : {}),
+    ...(entry.pinned ? { pinned: true } : {}),
+    ...(entry.validTo ? { validTo: entry.validTo } : {}),
+  }
+}
+
+/** Existing entries to show the model for this batch, in store order. */
+export function selectExisting(entries, episodes, budget = EXISTING_PROMPT_BUDGET) {
+  const candidates = (Array.isArray(entries) ? entries : []).filter((entry) => entry.section !== 'hypotheses')
+  const sizes = candidates.map((entry) => JSON.stringify(compactEntry(entry)).length + 1)
+  const totalChars = sizes.reduce((sum, size) => sum + size, 0)
+  if (candidates.length <= budget.maxEntries && totalChars <= budget.maxChars) return candidates
+  const docs = candidates.map((entry) => selectTokens([entry.text, entry.subject, entry.scope?.object, ...(Array.isArray(entry.cues) ? entry.cues : [])].join(' ')))
+  const df = new Map()
+  for (const doc of docs) for (const token of doc) df.set(token, (df.get(token) || 0) + 1)
+  const idf = (token) => Math.log(1 + candidates.length / (df.get(token) || 1))
+  const fresh = (Array.isArray(episodes) ? episodes : []).filter((episode) => episode && episode.replayed !== true)
+  const best = new Array(candidates.length).fill(0)
+  const picked = new Set()
+  for (const episode of fresh) {
+    const words = selectTokens(episode.text)
+    const scores = docs.map((doc, index) => {
+      let score = 0
+      for (const token of doc) if (words.has(token)) score += idf(token)
+      score /= Math.sqrt(doc.size || 1)
+      if (score > best[index]) best[index] = score
+      return [score, index]
+    }).filter(([score]) => score > 0).sort((left, right) => right[0] - left[0])
+    for (const [, index] of scores.slice(0, budget.perEpisode)) picked.add(index)
+  }
+  const touched = (entry) => Math.max(Number(entry.lastConfirmedAt) || 0, Number(entry.reviewedAt) || 0, Number(entry.firstSeen) || 0)
+  const recent = candidates.map((entry, index) => [touched(entry), index]).sort((left, right) => right[0] - left[0]).slice(0, budget.recent).map(([, index]) => index)
+  // Order of preference: related to an excerpt in this batch, recently touched, then strongest overall match.
+  const order = [...[...picked].sort((left, right) => best[right] - best[left]), ...recent,
+    ...candidates.map((_, index) => index).filter((index) => best[index] > 0).sort((left, right) => best[right] - best[left])]
+  const chosen = new Set()
+  let chars = 0
+  for (const index of order) {
+    if (chosen.has(index) || chosen.size >= budget.maxEntries) continue
+    if (chars + sizes[index] > budget.maxChars) continue
+    chosen.add(index)
+    chars += sizes[index]
+  }
+  return candidates.filter((_, index) => chosen.has(index))
+}
+
+export function opsPrompt(memoryData, episodes, now = Date.now(), budget = EXISTING_PROMPT_BUDGET) {
+  const batch = (Array.isArray(episodes) ? episodes : []).slice(0, 60)
+  const entries = memoryData && Array.isArray(memoryData.entries) ? memoryData.entries : []
   return JSON.stringify({
     today: new Date(now).toISOString().slice(0, 10),
-    existing: (memoryData && Array.isArray(memoryData.entries) ? memoryData.entries : [])
-      .filter((entry) => entry.section !== 'hypotheses')
-      .slice(0, 80)
-      .map((entry) => ({
-        id: entry.id,
-        section: entry.section,
-        text: String(entry.text).slice(0, 200),
-        scope: entry.scope || null,
-        cues: Array.isArray(entry.cues) ? entry.cues : undefined,
-        status: entry.status,
-        pinned: Boolean(entry.pinned),
-        validTo: entry.validTo || null,
-      })),
-    episodes: (Array.isArray(episodes) ? episodes : []).slice(0, 60).map((episode) => ({
+    existing: selectExisting(entries, batch, budget).map(compactEntry),
+    episodes: batch.map((episode) => ({
       id: String(episode.id || ''),
       t: new Date(Number(episode.t) || now).toISOString(),
       ...(episode.replayed === true ? { replayed: true } : {}),

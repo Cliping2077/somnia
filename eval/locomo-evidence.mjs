@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { bm25Scores, createSomnia, normalizeText, redactSecrets } from '../packages/core/src/somnia.js'
+import { LIST_INTENT, bm25Scores, createSomnia, normalizeText, redactSecrets } from '../packages/core/src/somnia.js'
+import { createSemanticProvider, modelDir, modelInstalled } from '../packages/core/src/semantic.js'
 
 const arms = ['recency', 'bm25', 'somnia']
 
@@ -60,7 +61,7 @@ function summarize(totals, count) {
   }))
 }
 
-export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, details = false } = {}) {
+export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, details = false, semantic } = {}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || !Number.isSafeInteger(maxPassages) || maxPassages <= 0) {
     throw new Error('Context limits must be positive integers.')
   }
@@ -71,6 +72,7 @@ export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, 
   const excluded = { otherCategory: 0, noEvidence: 0, unavailableEvidence: 0 }
   const pairedAny = { both: 0, somniaOnly: 0, bm25Only: 0, neither: 0 }
   const rows = []
+  const listQuestions = { count: 0, totals: blankTotals() }
   let questions = 0
   for (const sample of samples) {
     const turns = conversationTurns(sample.conversation)
@@ -81,7 +83,7 @@ export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, 
     const dir = mkdtempSync(join(tmpdir(), 'somnia-locomo-evidence-'))
     try {
       let clock = Date.UTC(2024, 0, 1)
-      const somnia = createSomnia({ dir, now: () => clock++ })
+      const somnia = createSomnia({ dir, now: () => clock++, ...(semantic ? { semantic } : {}) })
       for (const turn of turns) {
         if (!somnia.capture(turn.session, turn.text, { id: turn.id })) throw new Error('A LoCoMo turn could not be captured.')
       }
@@ -117,9 +119,12 @@ export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, 
         if (!countsByCategory.has(item.category)) countsByCategory.set(item.category, { count: 0, totals: blankTotals() })
         const category = countsByCategory.get(item.category)
         category.count += 1
+        const isList = LIST_INTENT.test(query)
+        if (isList) listQuestions.count += 1
         for (const arm of arms) {
           record(totals[arm], matches[arm], evidence.length)
           record(category.totals[arm], matches[arm], evidence.length)
+          if (isList) record(listQuestions.totals[arm], matches[arm], evidence.length)
         }
         const somniaHit = matches.somnia.matched.length > 0
         const bm25Hit = matches.bm25.matched.length > 0
@@ -138,22 +143,30 @@ export function evaluateEvidence(samples, { maxBytes = 2_000, maxPassages = 10, 
     questions: count, results: summarize(totals, count),
   }]))
   return { mode: 'offline-evidence-retrieval', conversations: samples.length, questions, maxBytes, maxPassages,
-    excluded, results: summarize(totals, questions), pairedAny, byCategory, ...(details ? { details: rows } : {}) }
+    excluded, results: summarize(totals, questions), pairedAny, byCategory,
+    listQuestions: { questions: listQuestions.count, results: summarize(listQuestions.totals, listQuestions.count) }, ...(details ? { details: rows } : {}) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { values } = parseArgs({ options: {
       'max-bytes': { type: 'string', default: '2000' }, 'max-passages': { type: 'string', default: '10' },
-      conversations: { type: 'string' }, split: { type: 'string' }, details: { type: 'boolean' } } })
+      conversations: { type: 'string' }, split: { type: 'string' }, details: { type: 'boolean' },
+      // Optional local semantic recall (needs `somnia semantic on` once, or SOMNIA_MODEL_DIR pointing at the model).
+      semantic: { type: 'boolean' } } })
     const raw = readFileSync(new URL('./locomo10.json', import.meta.url))
     const wanted = values.split ? SPLITS[values.split] : values.conversations?.split(',').map((id) => id.trim()).filter(Boolean)
     if (values.split && !wanted) throw new Error(`Unknown split. Use one of: ${Object.keys(SPLITS).join(', ')}`)
     const samples = JSON.parse(raw).filter((sample) => !wanted || wanted.includes(sample.sample_id))
+    let semantic
+    if (values.semantic) {
+      if (!modelInstalled(modelDir())) throw new Error('The semantic model is not installed. Run: node bin/somnia.mjs semantic on')
+      semantic = createSemanticProvider({ dir: modelDir(), onError: (error) => { throw error } })
+    }
     const report = evaluateEvidence(samples, {
-      maxBytes: Number(values['max-bytes']), maxPassages: Number(values['max-passages']), details: values.details })
+      maxBytes: Number(values['max-bytes']), maxPassages: Number(values['max-passages']), details: values.details, semantic })
     console.log(JSON.stringify({ datasetSha256: createHash('sha256').update(raw).digest('hex'),
-      ...(wanted ? { selection: wanted } : {}), ...report }, null, 2))
+      ...(wanted ? { selection: wanted } : {}), semanticRecall: Boolean(values.semantic), ...report }, null, 2))
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

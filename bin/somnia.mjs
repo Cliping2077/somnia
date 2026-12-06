@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { createSomnia, resolveSomniaDir } from '../packages/core/src/somnia.js'
+import { SEMANTIC_MODEL, downloadModel, modelDir, modelInstalled, semanticEnabled, semanticFor, setSemanticEnabled } from '../packages/core/src/semantic.js'
 import { detectHosts, installHosts, uninstallHosts } from '../lib/installer.js'
 import { startUiServer } from '../lib/ui-server.js'
 import { createMcpServer, serveStdio } from '../packages/mcp/index.js'
@@ -39,6 +40,7 @@ Usage:
   somnia state | report | snapshots | restore <name>
   somnia list [--status foreground|background] [--host <host>]
   somnia search "<query>" [--host <host>]
+  somnia semantic on | off | status   (optional local semantic recall; downloads a ~31 MB model on "on")
   somnia share <id> | unshare <id>
   somnia config [--minutes 10] [--host <host> --sharing smart|isolated|open] [--enable|--disable]
   somnia sync-rules --scope <project> [--out AGENTS.md|CLAUDE.md]
@@ -187,8 +189,32 @@ try {
     case 'search': {
       const query = option('--query') || argv.slice(1).find((value) => !value.startsWith('--'))
       if (!query) throw new Error('usage: somnia search "query" [--host <host>]')
-      const entries = await somnia.action({ action: 'search', query, host: option('--host') })
+      const semantic = semanticFor(dir, { onError: (error) => console.error(`Somnia: ${error.message}`) })
+      const searcher = semantic ? createSomnia({ dir, semantic }) : somnia
+      const entries = await searcher.action({ action: 'search', query, host: option('--host') })
       for (const entry of entries) console.log(`[${entry.section}${entry.originHost ? '@' + entry.originHost : ''}] ${entry.text}`)
+      break
+    }
+    case 'semantic': {
+      const sub = argv[1] || 'status'
+      const where = modelDir()
+      if (sub === 'on') {
+        console.log(`Somnia semantic recall uses ${SEMANTIC_MODEL.repo} (${SEMANTIC_MODEL.license}), a static embedding model.`)
+        console.log(`One-time download: about 31 MB from huggingface.co into ${where}. Embedding runs locally; no memory text is sent anywhere.`)
+        await downloadModel({ dir: where, log: (line) => console.log('  ' + line) })
+        setSemanticEnabled(dir, true)
+        console.log('Semantic recall is on. Restart your MCP clients to use it. Turn it off any time with: somnia semantic off')
+      } else if (sub === 'off') {
+        setSemanticEnabled(dir, false)
+        console.log(`Semantic recall is off; Somnia uses keyword search only. The model files stay in ${where} (delete that folder to remove them).`)
+      } else if (sub === 'status') {
+        const enabled = semanticEnabled(dir)
+        const installed = modelInstalled(where)
+        console.log(JSON.stringify({ enabled, modelInstalled: installed, model: SEMANTIC_MODEL.repo, revision: SEMANTIC_MODEL.revision, modelDir: where,
+          active: enabled && installed, envOverride: process.env.SOMNIA_SEMANTIC ?? null }, null, 2))
+      } else {
+        throw new Error('usage: somnia semantic on | off | status')
+      }
       break
     }
     case 'snapshots':

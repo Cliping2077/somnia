@@ -14,6 +14,9 @@ const pairs = targets.flatMap((pkg) => [
   ['packages/core/src/somnia.js', `packages/${pkg}/core.js`],
   ['packages/core/src/consolidate.js', `packages/${pkg}/consolidate.js`],
   ['packages/core/src/file-memory.js', `packages/${pkg}/file-memory.js`],
+]).concat([
+  // Optional local semantic recall ships only with the MCP package (and the runtime the installer copies from it).
+  ['packages/core/src/semantic.js', 'packages/mcp/semantic.js'],
 ])
 const check = process.argv.includes('--check')
 const drifted = []

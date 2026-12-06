@@ -45,6 +45,7 @@ Key properties:
   versions. This is latest-wins with provenance, not free-text entity linking.
 - **Temporal ordering.** `retrieve` returns a `timeline` of matched episodes sorted by time,
   so order-of-events questions can be answered from provenance.
+- **Local semantic recall (optional, opt-in).** `createSomnia({ semantic })` takes a provider with a synchronous `vectorOf(text)`; Somnia's own provider (`packages/core/src/semantic.js`, enabled by `somnia semantic on`) uses a local static embedding model and adds a similarity bonus to keyword scores. See [semantic-recall.md](semantic-recall.md).
 - **Embedding (optional).** `createSomnia({ embed })` accepts a synchronous `text -> number[]`
   function; capture stores the vector and `retrieve` blends cosine similarity with lexical/BM25.
   The DSH adapter passes through `config.embed`. DeepSeek's API has no embeddings endpoint

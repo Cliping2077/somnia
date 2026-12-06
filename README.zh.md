@@ -47,6 +47,7 @@ Claude Code 插件市场：
 - **DeepSeek Harness 专用插件包**：[直接下载 `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)，解压后在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹启用（参见 [DSH 安装指南](docs/install-dsh.md)）。
 - **离线多客户端安装包**：[下载 `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)（内含 Windows `install-windows.cmd`、macOS `install-macos.command`、Linux `install.sh` 双击脚本及 Chrome/Edge 网页扩展 `packages/web-sleep`）。
 - **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN`。
+- **可选的语义检索**（默认关闭）：运行 `npx github:Cliping2077/somnia semantic on` 会下载一个本地小模型（约 31 MB），检索时也能找到用词不同的记忆。数据不会离开你的电脑。中文效果较弱，详见 [docs/semantic-recall.md](docs/semantic-recall.md)。
 
 </details>
 

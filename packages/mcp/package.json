@@ -22,6 +22,7 @@
     "core.js",
     "consolidate.js",
     "file-memory.js",
+    "semantic.js",
     "README.md",
     "LICENSE"
   ],

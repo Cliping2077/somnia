@@ -10,7 +10,7 @@ const packages = [
   {
     directory: 'core',
     name: '@somnia/core',
-    files: ['src/consolidate.js', 'src/file-memory.js', 'src/somnia.js'],
+    files: ['src/consolidate.js', 'src/file-memory.js', 'src/semantic.js', 'src/somnia.js'],
   },
   {
     directory: 'dsh-memory',
@@ -35,6 +35,7 @@ const packages = [
       'consolidate.js',
       'core.js',
       'file-memory.js',
+      'semantic.js',
       'hook-runner.js',
       'index.js',
       'llm.js',
