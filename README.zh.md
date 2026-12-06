@@ -55,7 +55,7 @@ Claude Code 插件市场：
 
 - 记忆、对话片段、快照和报告都是 `~/.somnia/memory`（或你用 `--dir` 指定的文件夹）下的普通文件。Somnia 自己没有服务器。
 - 默认不调用任何模型，所以不会向任何地方发送数据。安装器会打印这条说明；开启模型时，MCP 服务会在 stderr 打印提示；《梦境手账》页面顶部会写明当前属于哪种情况。
-- **只有你主动开启，才会用模型。** `--provider env`（用于 `somnia mcp` 和 `somnia ui`）会把选中的对话片段和现有记忆发送给你环境变量里 API 密钥对应的服务商（`SOMNIA_API_KEY`、`DEEPSEEK_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY` 或 `GEMINI_API_KEY`）。`--sampling` 则改为请求你所用 MCP 客户端自己的模型。
+- **只有你主动开启，才会用模型。** `--provider env`（用于 `somnia mcp` 和 `somnia ui`）会把选中的对话片段和现有记忆发送给你环境变量里 API 密钥对应的服务商（`SOMNIA_API_KEY`、`DEEPSEEK_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY` 或 `GEMINI_API_KEY`）。`--sampling` 则改为请求你所用 MCP 客户端自己的模型。想只给整理记忆换一个模型，可以设置 `SOMNIA_CONSOLIDATION_MODEL`（见 [docs/consolidation-cost.md](docs/consolidation-cost.md)）。
 - **DeepSeek Harness 不一样。** 它的适配器用你在 Harness 里选定的模型整理记忆。如果那是远程服务商，选中的片段和记忆条目会发送给它。
 - 常见的密钥、邮箱和银行卡号在存储前会被遮盖，但这个过滤是尽力而为。请把存储目录及归档当作敏感数据。
 

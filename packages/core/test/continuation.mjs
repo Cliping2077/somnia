@@ -7,6 +7,8 @@ import { createSomnia, EPISODE_MAX, EPISODE_SALIENT_MAX } from '../src/somnia.js
 
 const now = Date.UTC(2026, 11, 4, 12)
 const noop = '{"ops":[{"op":"noop"}]}'
+// Batch size under test: one full batch plus a remainder of 10.
+const N = EPISODE_SALIENT_MAX
 
 function fixture(t, generate) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-continuation-'))
@@ -32,7 +34,7 @@ test('same-clock batches survive restart and cap fresh episodes plus replay', as
     return noop
   })
   const first = open()
-  captureRange(first, 0, 70)
+  captureRange(first, 0, N + 10)
   assert.equal((await first.dream()).backlogRemaining, 10)
 
   // Simulate a restart before the compatibility timestamps have been written to state.json.
@@ -40,15 +42,15 @@ test('same-clock batches survive restart and cap fresh episodes plus replay', as
   const second = open()
   assert.equal((await second.dream()).backlogRemaining, 0)
   assert.equal((await open().dream()).engine, 'maintenance')
-  assert.deepEqual(batches.map((batch) => fresh(batch).length), [60, 10])
-  assert.deepEqual(batches.flatMap(fresh), Array.from({ length: 70 }, (_, i) => `ep-${i}`))
+  assert.deepEqual(batches.map((batch) => fresh(batch).length), [N, 10])
+  assert.deepEqual(batches.flatMap(fresh), Array.from({ length: N + 10 }, (_, i) => `ep-${i}`))
   assert.ok(batches.every((batch) => batch.length <= EPISODE_SALIENT_MAX))
   assert.ok(batches[1].some((ep) => ep.replayed))
   assert.ok(batches[1].filter((ep) => ep.replayed).every((ep) => fresh(batches[0]).includes(ep.id)))
 
-  captureRange(second, 70, 71)
+  captureRange(second, N + 10, N + 11)
   assert.equal((await open().dream()).engine, 'model')
-  assert.deepEqual(fresh(batches[2]), ['ep-70'])
+  assert.deepEqual(fresh(batches[2]), [`ep-${N + 10}`])
 })
 
 test('legacy timestamp migration conservatively retains equal-time episodes', async (t) => {
@@ -75,7 +77,7 @@ test('a retired continuation anchor does not lose same-clock pending episodes', 
     return noop
   })
   const store = open()
-  captureRange(store, 0, 70)
+  captureRange(store, 0, N + 10)
   assert.equal((await store.dream()).backlogRemaining, 10)
   const filler = Array.from({ length: EPISODE_MAX - 10 }, (_, i) => JSON.stringify({
     id: `filler-${i}`, t: now, text: 'ok',
@@ -83,7 +85,7 @@ test('a retired continuation anchor does not lose same-clock pending episodes', 
   fs.appendFileSync(store.paths.episodes, filler + '\n')
 
   assert.equal((await open().dream()).backlogRemaining, 0)
-  assert.deepEqual(fresh(batches[1]), Array.from({ length: 10 }, (_, i) => `ep-${i + 60}`))
+  assert.deepEqual(fresh(batches[1]), Array.from({ length: 10 }, (_, i) => `ep-${i + N}`))
   assert.ok(fs.existsSync(store.paths.archive))
 })
 
@@ -94,7 +96,7 @@ test('caller-supplied duplicate IDs cannot alias fresh and replayed evidence', a
     return noop
   })
   const store = open()
-  captureRange(store, 0, 60)
+  captureRange(store, 0, N)
   assert.equal((await store.dream()).backlogRemaining, 0)
   assert.ok(store.capture('test', 'Remember a different rule with a reused ID', { id: 'ep-0' }))
 
@@ -137,7 +139,7 @@ test('an explicit wash retries its unfinished batch after failure and pause', as
     return noop
   })
   const store = open()
-  captureRange(store, 0, 70)
+  captureRange(store, 0, N + 10)
   assert.equal((await store.dream('wash')).backlogRemaining, 10)
   assert.equal(store.state().lastWashAt, 0)
   assert.equal((await open().dream('wash')).engine, 'fallback')
@@ -154,7 +156,7 @@ test('an explicit wash retries its unfinished batch after failure and pause', as
   assert.equal((await resumed.dream('wash')).backlogRemaining, 0)
   assert.equal(resumed.state().lastWashAt, now)
   assert.equal((await open().dream()).engine, 'maintenance')
-  assert.deepEqual(batches.map((batch) => batch.length), [60, 10, 10, 10])
+  assert.deepEqual(batches.map((batch) => batch.length), [N, 10, 10, 10])
   assert.deepEqual(batches[1], batches[2])
   assert.deepEqual(batches[2], batches[3])
   assert.equal((await open().dream('wash')).backlogRemaining, 10)

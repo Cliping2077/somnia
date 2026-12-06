@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 export { referenceDateOf, resolveRelativeTimes, whenLine } from './consolidate.js'
-import { OPS_SYSTEM, applyOps, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, referenceDateOf, rehearseConsolidation, resolveRelativeTimes, scopeLine, whenLine } from './consolidate.js'
+import { OPS_SYSTEM, applyOps, buildOpsRequest, resolveOpIds, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, referenceDateOf, rehearseConsolidation, resolveRelativeTimes, scopeLine, whenLine } from './consolidate.js'
 
 export { isPersonalNiche, normalizeHostId, normalizeVisibility }
 
@@ -69,14 +69,22 @@ import { listEntryFiles, readFileEntries, readIndex, slugOf, writeFileMemory } f
 export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'procedures', 'plans', 'lessons', 'hypotheses', 'notes']
 export const EPISODE_TTL_MS = 30 * 86400000
 export const EPISODE_MAX = 5000
-export const EPISODE_SALIENT_MAX = 60
+export const EPISODE_SALIENT_MAX = 120
 export const MEMORY_MAX = 40
 export const SNAPSHOT_KEEP = 20
 export const INJECT_LIMIT = 20
 export const INJECT_MAX_CHARS = 2400
 export const REPLAY_OLD_MAX = 8
-/** Upper bound on new excerpt characters sent in one consolidation request (about 5k tokens). */
-export const EPISODE_PROMPT_CHARS = 18_000
+/** Upper bound on new excerpt characters sent in one consolidation request (about 8k tokens). */
+export const EPISODE_PROMPT_CHARS = 30_000
+/**
+ * Idle batching: an idle consolidation with only a few new excerpts waits for more, so the fixed part of a
+ * request (instructions and existing memories) is shared by more excerpts. Explicit "remember"/correction
+ * messages, a manual run, or excerpts older than IDLE_MAX_WAIT_MS are consolidated right away.
+ */
+export const IDLE_MIN_BATCH = 30
+export const IDLE_MIN_CHARS = 6_000
+export const IDLE_MAX_WAIT_MS = 6 * 3_600_000
 export const IDLE_SURPRISE_THRESHOLD = 0.45
 
 const EXPLICIT = /(记住|记一下|记下来|别忘|以后都|以后要|每次|下次都|永远|始终|我的偏好|我更喜欢|我要你|remember|from now on|always use|never use|i prefer)/i
@@ -684,6 +692,38 @@ function isOrganicEpisode(body) {
   return !HYPOTHETICAL.test(body)
     && body.length >= 20
     && !/^(?:wow|cool|yeah|yes|ok|okay|haha|thanks|thank you)[!.,?\s]*$/i.test(body)
+    && !isLowValueEpisode(body)
+}
+
+/**
+ * An explicit instruction or correction. Checks the raw text too: a leading "Remember:" looks like a speaker
+ * label to stripTurnHeader and would otherwise be removed before the check.
+ */
+function isDirective(text) {
+  const raw = String(text || '')
+  const body = stripTurnHeader(raw)
+  return EXPLICIT.test(raw) || CORRECTION.test(raw) || EXPLICIT.test(body) || CORRECTION.test(body)
+}
+
+const SMALL_TALK = /^(?:(?:wow|aw+|oh|hey|hi|hello|yeah|yes|yep|sure|ok(?:ay)?|cool|nice|great|awesome|amazing|haha|lol|thanks?(?: you| so much| a lot)?|congrats|congratulations|same here|me too|you too|no problem|of course|totally|exactly|absolutely|good luck|take care|bye|see you|talk soon|glad to hear(?: that)?|sounds (?:good|great|fun|amazing)|that'?s (?:so )?(?:great|awesome|amazing|cool|nice|wonderful|fantastic|true|sweet)|i'?m (?:so )?(?:glad|happy) (?:for you|to hear(?: that)?))[\s!.,?~:;)(❤️😊😀🙂👍🎉-]*)+$/iu
+
+/**
+ * Triage before consolidation (no model): excerpts that cannot hold a durable fact. Pure small talk made only
+ * of stock phrases, and pasted tool output with almost no prose. They stay stored and searchable; they are
+ * only left out of the consolidation request.
+ */
+export function isLowValueEpisode(body) {
+  const value = String(body || '').trim()
+  if (!value) return true
+  if (EXPLICIT.test(value) || CORRECTION.test(value)) return false
+  if (value.length <= 80 && SMALL_TALK.test(value)) return true
+  if (value.length >= 120) {
+    const prose = (value.match(/[\p{L}]{3,}(?=[\s,.!?;:]|$)/gu) || []).join('').length
+    const lines = value.split('\n')
+    const codeLines = lines.filter((line) => /^\s*(?:at\s+\S+\(|File "|\{|\}|[$#>]\s|\d{4}-\d\d-\d\d[T ]\d\d:|[A-Z]+\s+\d{3}\b|[\w.]+Error\b|\s{4})/.test(line)).length
+    if (prose / value.length < 0.35 || (lines.length >= 6 && codeLines / lines.length >= 0.8)) return true
+  }
+  return false
 }
 
 /** Stratified session-aware selection: strips timestamp headers before scoring, preserves all
@@ -1564,7 +1604,9 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
       const pending = allEpisodes.filter((entry) => entry.sequence > cursor)
       const eligible = pending.filter((entry) => {
         const body = stripTurnHeader(entry.text)
-        return EXPLICIT.test(body) || CORRECTION.test(body) || salienceOf(entry.text) >= 1 || isOrganicEpisode(body)
+        if (isDirective(entry.text)) return true
+        if (isLowValueEpisode(body)) return false
+        return salienceOf(entry.text) >= 1 || isOrganicEpisode(body)
       })
       // Batch by count and by size: very long messages move to the next consolidation instead of growing one request.
       const newEpisodes = []
@@ -1583,9 +1625,17 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
       // During background idle triggers, if pending turns are purely low-surprise chatter or redundant
       // restatements of already-stored memories (without explicit rules/corrections), skip LLM rewrite.
       const maxSurprise = batchWindow.reduce((max, ep) => Math.max(max, surpriseOf(ep.text, partitionEntries)), 0)
-      const hasDirective = batchWindow.some((ep) => { const b = stripTurnHeader(ep.text); return EXPLICIT.test(b) || CORRECTION.test(b) })
+      const hasDirective = batchWindow.some((ep) => isDirective(ep.text))
       const idleGated = reason === 'idle' && batchWindow.length > 0 && !hasDirective && (newEpisodes.length === 0 || maxSurprise < IDLE_SURPRISE_THRESHOLD)
 
+      // Idle batching (after the surprise gate, which settles chatter without a model call): a small batch waits
+      // for more excerpts unless something explicit is pending or the oldest excerpt waited long enough.
+      if (reason === 'idle' && !idleGated && newEpisodes.length > 0 && newEpisodes.length < IDLE_MIN_BATCH && batchChars < IDLE_MIN_CHARS
+          && startedAt - (Number(newEpisodes[0].t) || startedAt) < IDLE_MAX_WAIT_MS
+          && !newEpisodes.some((entry) => isDirective(entry.text))) {
+        // Nothing changed, so the journal keeps the last real consolidation (and its cost) instead of this check.
+        return { skipped: true, deferred: true, backlogRemaining: 0, pending: eligible.length }
+      }
       const shouldRewrite = !idleGated && (newEpisodes.length > 0 || reason === 'wash')
       const oldPool = allEpisodes.filter((entry) => entry.sequence <= cursor)
       const replayRoom = Math.min(REPLAY_OLD_MAX, EPISODE_SALIENT_MAX - newEpisodes.length)
@@ -1601,6 +1651,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
       let unusable = false
       if (shouldRewrite && typeof generate === 'function') {
         writeJournal({ phase: 'ops', reason, startedAt, episodes: salient.length, maxSurprise })
+        const request = buildOpsRequest({ entries: partitionEntries }, salient, startedAt)
         let text = null
         try {
           let finishAbort
@@ -1610,7 +1661,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
           try {
             generated = await Promise.race([generate({
               system: OPS_SYSTEM,
-              user: opsPrompt({ entries: partitionEntries }, salient, startedAt),
+              user: request.user,
               maxTokens: 8000,
               signal,
             }), interrupted])
@@ -1638,7 +1689,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
           writeJournal({ phase: 'ops-rejected', reason, receivedOutput: typeof text === 'string' })
         }
         if (usable) {
-          const ops = sanitizeMemory(parsed.ops)
+          const ops = sanitizeMemory(resolveOpIds(parsed.ops, request.aliases))
           if (bound && workspaceLabel !== undefined) {
             for (const op of ops) {
               if (op && typeof op.scope === 'object' && op.scope !== null) op.scope = boundScope(op.scope)

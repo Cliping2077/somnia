@@ -68,7 +68,8 @@ test('each bound dream uses only its own captured inputs and advances its own qu
   b.capture('two', 'Remember: always verify synthetic fixture B.')
   assert.equal((await a.dream()).engine, 'model')
   assert.equal((await b.dream()).engine, 'model')
-  assert.deepEqual(inputs.map(input => input.existing.map(entry => entry.id)), [[aNote.id], [bNote.id]])
+  // Memory ids may be sent as short aliases; the texts identify which store each dream saw.
+  assert.deepEqual(inputs.map(input => input.existing.map(entry => entry.text)), [[aNote.text], [bNote.text]])
   assert.deepEqual(inputs.map(input => input.episodes.map(episode => episode.host)), [['codex'], ['claude']])
 })
 

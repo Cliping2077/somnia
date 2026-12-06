@@ -92,15 +92,16 @@ test('very long messages are deferred to the next consolidation, not dropped', a
   const generate = async ({ user }) => { const input = JSON.parse(user); seen.push(input.episodes.filter((e) => !e.replayed).map((e) => e.id)); return { text: '{"ops":[]}' } }
   let clock = Date.UTC(2024, 0, 1)
   const somnia = createSomnia({ dir, now: () => clock++, generate })
+  const COUNT = 80 // enough near-600-character messages to exceed EPISODE_PROMPT_CHARS
   const long = (i) => `Remember: always keep release checklist item ${i} documented. ` + 'Details about the checklist step and why it matters. '.repeat(9)
   // Captures are limited to 600 characters, so use messages just under that.
-  for (let i = 0; i < 50; i += 1) assert.equal(somnia.capture('s', long(i), { id: `long-${i}` }), true)
+  for (let i = 0; i < COUNT; i += 1) assert.equal(somnia.capture('s', long(i), { id: `long-${i}` }), true)
   const first = await somnia.dream('manual')
   assert.ok(first.backlogRemaining > 0, 'a backlog remains after the first batch')
-  assert.ok(seen[0].length < 50 && seen[0].length * long(0).length <= EPISODE_PROMPT_CHARS, `first batch held ${seen[0].length} messages`)
+  assert.ok(seen[0].length < COUNT && seen[0].length * long(0).length <= EPISODE_PROMPT_CHARS, `first batch held ${seen[0].length} messages`)
   let guard = 0
   while ((await somnia.dream('manual')).backlogRemaining > 0 && guard++ < 10) { /* drain */ }
   const all = new Set(seen.flat())
-  for (let i = 0; i < 50; i += 1) assert.ok(all.has(`long-${i}`), `long-${i} reached a consolidation`)
+  for (let i = 0; i < COUNT; i += 1) assert.ok(all.has(`long-${i}`), `long-${i} reached a consolidation`)
   fs.rmSync(dir, { recursive: true, force: true })
 })

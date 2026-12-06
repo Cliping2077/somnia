@@ -344,7 +344,7 @@ export function applyOps(ops, previous, now = Date.now(), episodes = []) {
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const results = []
 
-  for (const raw of Array.isArray(ops) ? ops.slice(0, 20) : []) {
+  for (const raw of Array.isArray(ops) ? ops.slice(0, MAX_OPS_PER_DREAM) : []) {
     const op = String((raw && raw.op) || '').toLowerCase()
 
     if (op === 'noop') {
@@ -656,30 +656,31 @@ export function rehearseConsolidation(beforeEntries, candidateEntries, opResults
   }
 }
 
+/** Operations applied from one consolidation reply; extra ops are ignored. Matches the limit in OPS_SYSTEM. */
+export const MAX_OPS_PER_DREAM = 40
+
 export const OPS_SYSTEM = [
-  'You perform sleep-time memory consolidation: transform raw conversation episodes into durable, temporally anchored, query-ready knowledge by applying operations. Never rewrite the store.',
-  'Input JSON: "existing" entries (id, section, text, scope, cues; status is "foreground" unless shown, pinned/validTo only when set) and "episodes" (id, t, text, optional replayed). In a large store "existing" lists only the entries related to these episodes and the most recent ones; others are kept unchanged.',
-  'Output a single JSON object: {"ops":[...]} and nothing else.',
-  'Allowed ops:',
-  '  {"op":"add","section":"identity|preferences|feedback|projects|procedures|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"what it does not cover"},"cues":["synonym","hypernym","alias","resolved date"],"episodes":["episode id"],"quote":"verbatim substring from a cited episode","confidence":0.8,"subject":"normalized_entity_attribute"}',
+  'You perform sleep-time memory consolidation: turn conversation excerpts into durable, query-ready memory by applying operations. Never rewrite the store.',
+  'Input JSON: "today"; "existing" memories (id, section, text, scope, cues; status, pinned and validTo appear only when not default; a large store lists only the memories related to these excerpts and the most recent ones, the rest stay unchanged); "episodes" (id, text, optional t, replayed, host). An episode without "t" has the time of the one before it, and a leading "date · " stamp is shown only when it changes, so later episodes inherit it.',
+  'Output only {"ops":[...]} with at most 40 ops:',
+  '  {"op":"add","section":"identity|preferences|feedback|projects|procedures|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"optional"},"cues":["alias","category","resolved date"],"episodes":["episode id"],"quote":"verbatim substring of a cited episode","confidence":0.8,"subject":"entity_attribute"}',
   '  {"op":"update","id":"existing id","text":"...","scope":{...},"cues":["..."],"quote":"...","episodes":["..."]}',
   '  {"op":"delete","id":"existing id","reason":"...","quote":"...","episodes":["..."]}',
   '  {"op":"noop"}',
-  'Sleep-Time Compute Principles:',
-  '- Temporal anchoring: When a turn contains a reliable conversation date, resolve relative time against that date. Use capture time only as a fallback. If precision is unavailable, preserve the uncertainty instead of inventing a date.',
-  '- Episodes with replayed=true can provide context and establish missing facts. To update, supersede, or delete a known fact, quote evidence from a non-replayed episode.',
-  '- Cross-episode synthesis & anti-misgrouping: Connect related facts about the SAME entity and topic across episodes into a unified claim citing all supporting `episodes` IDs, while copying `quote` verbatim from one of them. Never merge distinct people, projects, or unrelated events into a single entry.',
-  '- Preserve concrete anchors (anti-overfit): Keep exact proper nouns, numbers, dates, locations, models, and CLI flags in `text`; never compress specific facts into vague generalizations.',
-  '- Anticipatory cue indexing (`cues`): Suggest aliases, broader categories, and normalized identifiers grounded in the cited excerpts. Keep associations factual and within the same entity and scope. Do not guess links to unrelated people, places, or events.',
-  '- Feedback & Procedural distillation: Record user corrections/pushback ("stop doing X", "wrong style") under `feedback` so mistakes are never repeated; record verified error->fix workflows or non-obvious CLI flags under `procedures`. Do NOT store trivial code facts easily read from git/grep.',
-  '- Ecological niche privacy (`visibility`): Add `"visibility":"host-only"` when an entry records personal venting, emotional distress, relationship/family issues, or private non-work matters so coding/work agents in other apps do not surface them; omit or set `"shared"` for engineering, workflow, project, and general rules.',
+  'Rules:',
+  '- Dates: resolve relative times against the episode\'s conversation date, else its capture time. Keep uncertainty instead of inventing a date.',
+  '- Episodes with replayed=true give context and can establish missing facts. Updating, superseding or deleting a known fact needs a quote from a non-replayed episode. A delete needs an episode that explicitly retracts the memory.',
+  '- Merge facts about the SAME entity and topic into one memory citing every supporting episode id, with the quote copied from one of them. Never merge different people, projects or events.',
+  '- Keep exact names, numbers, dates, places, models and CLI flags in text; never generalize specifics away.',
+  '- cues: aliases, broader categories and normalized identifiers grounded in the cited episodes, within the same entity and scope. No guessed links.',
+  '- feedback: user corrections and pushback ("stop doing X", "wrong style"). procedures: verified error->fix steps and non-obvious CLI flags. Do not store trivial code facts readable from git/grep.',
+  '- Add "visibility":"host-only" for personal venting, emotional distress, relationship/family issues or private non-work matters; omit it or use "shared" for engineering, workflow, project and general rules.',
   '- Every add needs scope.object and scope.situation. No scope, no add.',
-  '- A preference (section "preferences") is allowed only when the user states a general rule in their own words ("以后都…", "always", "by default"). A decision made for one video, screen, document, or artifact goes to "notes" with that artifact as scope.object.',
-  '- quote must be copied verbatim from a cited episode, never paraphrased. episodes must list the supporting episode ids.',
-  '- A delete needs an episode that explicitly retracts the existing entry.',
-  '- Never store credentials, personal identifiers, or confidential session data.',
-  '- Never restate an unchanged entry. Use update for an evolved state/preference, delete for a retracted one, noop when episodes add nothing durable.',
-  '- Keep entries concise, self-contained (always name the person/project explicitly), and factual. At most 20 ops.',
+  '- preferences only when the user states a general rule in their own words ("以后都…", "always", "by default"). A decision for one video, screen, document or artifact goes to notes with that artifact as scope.object.',
+  '- quote is copied verbatim from a cited episode, never paraphrased; episodes lists the supporting ids.',
+  '- Never store credentials, personal identifiers or confidential session data.',
+  '- Never restate an unchanged memory. Use update for an evolved state or preference, delete for a retracted one, noop when nothing durable is new.',
+  '- Keep memories concise, self-contained (name the person or project) and factual.',
 ].join('\n')
 
 // Consolidation input budget for existing memories. The model never sees fewer entries than before (80):
@@ -750,20 +751,99 @@ export function selectExisting(entries, episodes, budget = EXISTING_PROMPT_BUDGE
   return candidates.filter((_, index) => chosen.has(index))
 }
 
-export function opsPrompt(memoryData, episodes, now = Date.now(), budget = EXISTING_PROMPT_BUDGET) {
-  const batch = (Array.isArray(episodes) ? episodes : []).slice(0, 60)
+// Episodes per consolidation request (kept in step with EPISODE_SALIENT_MAX in somnia.js).
+export const PROMPT_EPISODE_MAX = 120
+const STAMP = /^([^·\n]{1,56})·\s*/
+const minuteOf = (value, fallback) => new Date(Number(value) || fallback).toISOString().slice(0, 16) + 'Z'
+// Short stand-ins for long ids (UUIDs) inside one request. Ids that are already short are sent as they are.
+const ALIASABLE = (id) => id.length > 20
+const ALIAS_SHAPE = /^[EM]\d+$/
+
+/** Shorten pasted tool output inside an excerpt for the prompt only; the stored excerpt is unchanged. */
+export function promptText(value) {
+  const textValue = String(value)
+  const lines = textValue.split('\n')
+  if (lines.length < 8) return textValue
+  const kept = []
+  let run = 0
+  for (const line of lines) {
+    const noisy = /^\s*(?:at\s+\S+|File "|\s{4,}\S|[|+-]{3,}|\d{2}:\d{2}:\d{2}|\[\d|#\d+\s)/.test(line) || line.trim().length === 0
+    run = noisy ? run + 1 : 0
+    if (run <= 3) kept.push(line)
+    else if (run === 4) kept.push('[…]')
+  }
+  return kept.join('\n')
+}
+
+/**
+ * Compact consolidation request. Same JSON shape as before ("existing" and "episodes" arrays of objects
+ * with id/text), with less repetition: long ids get short aliases, an episode's capture time is sent only
+ * when it has no conversation-date stamp and differs from the previous one, a repeated date stamp is sent
+ * once, and an excerpt repeated verbatim at the same date is sent once. Returns the prompt and the alias map used to read the ops.
+ */
+export function buildOpsRequest(memoryData, episodes, now = Date.now(), budget = EXISTING_PROMPT_BUDGET) {
+  const batch = (Array.isArray(episodes) ? episodes : []).slice(0, PROMPT_EPISODE_MAX)
   const entries = memoryData && Array.isArray(memoryData.entries) ? memoryData.entries : []
-  return JSON.stringify({
-    today: new Date(now).toISOString().slice(0, 10),
-    existing: selectExisting(entries, batch, budget).map(compactEntry),
-    episodes: batch.map((episode) => ({
-      id: String(episode.id || ''),
-      t: new Date(Number(episode.t) || now).toISOString(),
-      ...(episode.replayed === true ? { replayed: true } : {}),
-      ...(episode.host ? { host: String(episode.host) } : {}),
-      text: String(episode.text).slice(0, 600),
-    })),
+  const existing = selectExisting(entries, batch, budget).map(compactEntry)
+  const allIds = [...existing.map((entry) => String(entry.id)), ...batch.map((episode) => String(episode.id || ''))]
+  const aliasing = !allIds.some((id) => ALIAS_SHAPE.test(id))
+  const aliases = new Map()
+  const counters = { E: 0, M: 0 }
+  const aliasFor = (id, prefix) => {
+    if (!aliasing || !ALIASABLE(id)) return id
+    counters[prefix] += 1
+    const alias = `${prefix}${counters[prefix]}`
+    aliases.set(alias, id)
+    return alias
+  }
+  let previousStamp = null
+  let previousMinute = null
+  const seen = new Set()
+  const promptEpisodes = []
+  for (const episode of batch) {
+    const raw = String(episode.text).slice(0, 600)
+    const stampMatch = raw.match(STAMP)
+    const stamp = stampMatch ? stampMatch[1].trim() : null
+    const body = stampMatch ? raw.slice(stampMatch[0].length) : raw
+    const replayed = episode.replayed === true
+    const minute = stamp ? null : minuteOf(episode.t, now)
+    // Only exact repeats at the same date stamp (or capture minute) are merged, so a sentence said on two
+    // different days keeps both dates.
+    const key = `${replayed}|${stamp ?? minute}|${body.trim().toLowerCase()}`
+    if (body.trim() && seen.has(key)) continue
+    seen.add(key)
+    const item = { id: aliasFor(String(episode.id || ''), 'E') }
+    if (!stamp) {
+      if (minute !== previousMinute) item.t = minute
+      previousMinute = minute
+    }
+    if (replayed) item.replayed = true
+    if (episode.host) item.host = String(episode.host)
+    item.text = promptText(stamp && stamp === previousStamp ? body : raw)
+    // "The one before it" must be literal: switching between stamped and unstamped excerpts resets both.
+    if (stamp) { previousStamp = stamp; previousMinute = null } else previousStamp = null
+    promptEpisodes.push(item)
+  }
+  const promptExisting = existing.map((entry) => ({ ...entry, id: aliasFor(String(entry.id), 'M') }))
+  const user = JSON.stringify({ today: new Date(now).toISOString().slice(0, 10), existing: promptExisting, episodes: promptEpisodes })
+  return { user, aliases }
+}
+
+/** Map request aliases in model ops back to the real ids. Unknown values pass through unchanged. */
+export function resolveOpIds(ops, aliases) {
+  if (!Array.isArray(ops) || !(aliases instanceof Map) || aliases.size === 0) return ops
+  const real = (value) => (typeof value === 'string' && aliases.has(value) ? aliases.get(value) : value)
+  return ops.map((op) => {
+    if (!op || typeof op !== 'object') return op
+    const next = { ...op }
+    if ('id' in next) next.id = real(next.id)
+    if (Array.isArray(next.episodes)) next.episodes = next.episodes.map(real)
+    return next
   })
+}
+
+export function opsPrompt(memoryData, episodes, now = Date.now(), budget = EXISTING_PROMPT_BUDGET) {
+  return buildOpsRequest(memoryData, episodes, now, budget).user
 }
 
 function cryptoId() {

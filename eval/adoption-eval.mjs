@@ -1,7 +1,7 @@
 // Failure-mode eval for the ported memory write pipeline.
 // Pure functions, no model call. Every case names the failure it prevents.
 import assert from 'node:assert/strict'
-import { applyOps, opsPrompt } from '../packages/core/src/consolidate.js'
+import { applyOps, opsPrompt, PROMPT_EPISODE_MAX } from '../packages/core/src/consolidate.js'
 
 const now = Date.parse('2026-11-18T22:00:00Z')
 const episodes = [
@@ -340,12 +340,13 @@ check('fresh updates keep the evidence time for the next consolidation', () => {
 })
 
 check('the consolidation prompt labels replay without extending the episode cap', () => {
-  const batch = Array.from({ length: 60 }, (_, index) => ({ id: `turn-${index}`, t: now, text: 'Routing update.' }))
-  batch[59].replayed = true
+  const last = PROMPT_EPISODE_MAX - 1
+  const batch = Array.from({ length: PROMPT_EPISODE_MAX }, (_, index) => ({ id: `turn-${index}`, t: now, text: `Routing update ${index}.` }))
+  batch[last].replayed = true
   const { episodes: promptEpisodes } = JSON.parse(opsPrompt(base(), [...batch, { id: 'extra', t: now, text: 'Overflow.' }], now))
   assert.deepEqual(promptEpisodes.map(({ id }) => id), batch.map(({ id }) => id))
   assert.equal(promptEpisodes[0].replayed, undefined)
-  assert.equal(promptEpisodes[59].replayed, true)
+  assert.equal(promptEpisodes[last].replayed, true)
 })
 
 const failed = results.filter((entry) => !entry.ok)

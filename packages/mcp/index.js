@@ -174,6 +174,7 @@ export function createMcpServer({
 } = {}) {
   const callerHost = normalizeHostId(host) || 'mcp'
   const envGenerator = generate !== undefined ? generate : allowProvider ? createEnvGenerator() : null
+  const samplingModelHint = typeof process.env.SOMNIA_CONSOLIDATION_MODEL === 'string' ? process.env.SOMNIA_CONSOLIDATION_MODEL.trim() : ''
   let clientSupportsSampling = false
   let initialized = false
   let requestClient = null
@@ -189,6 +190,8 @@ export function createMcpServer({
           messages: [{ role: 'user', content: { type: 'text', text: genArgs.user } }],
           maxTokens: genArgs.maxTokens || 4000,
           temperature: 0.1,
+          // Advisory only: the client chooses the model. Sent only when SOMNIA_CONSOLIDATION_MODEL is set.
+          ...(samplingModelHint ? { modelPreferences: { hints: [{ name: samplingModelHint }] } } : {}),
         }, genArgs.signal)
         const content = res?.content
         const text = typeof content?.text === 'string'

@@ -78,11 +78,26 @@ export function buildRecallMessage(messages, somnia, opts = {}) {
   }
 }
 
+/**
+ * Optional `consolidationModel` config: "provider/model" or { provider, model }. Unset or invalid means the
+ * agent's default model, as before.
+ */
+export function parseConsolidationModel(value) {
+  if (value && typeof value === 'object' && typeof value.provider === 'string' && typeof value.model === 'string'
+      && value.provider.trim() && value.model.trim()) return { provider: value.provider.trim(), model: value.model.trim() }
+  if (typeof value !== 'string') return undefined
+  const slash = value.indexOf('/')
+  if (slash <= 0 || slash === value.length - 1) return undefined
+  const provider = value.slice(0, slash).trim()
+  const model = value.slice(slash + 1).trim()
+  return provider && model ? { provider, model } : undefined
+}
+
 async function callModel(services, system, userText, maxTokens, signal) {
   const llm = services.llm
-  const selection = services.defaultModel && typeof services.defaultModel.currentSelection === 'function'
+  const selection = services.consolidationModel || (services.defaultModel && typeof services.defaultModel.currentSelection === 'function'
     ? services.defaultModel.currentSelection()
-    : undefined
+    : undefined)
   if (typeof llm?.stream !== 'function' || !selection?.provider || !selection.model || signal?.aborted) return null
   const controller = new AbortController()
   const interrupt = () => controller.abort()
@@ -116,12 +131,13 @@ async function callModel(services, system, userText, maxTokens, signal) {
 
 export function apply(ctx, config) {
   const dir = resolveSomniaDir(config && typeof config.dir === 'string' && config.dir.length > 0 ? config.dir : undefined)
+  const consolidationModel = parseConsolidationModel(config?.consolidationModel)
   const somnia = createSomnia({
     dir,
     access: { host: 'dsh', scope: typeof config?.workspace === 'string' && config.workspace ? path.resolve(config.workspace) : undefined },
     embed: (config && typeof config.embed === 'function') ? config.embed : undefined,
     generate: async ({ system, user, maxTokens, signal }) => {
-      const services = { llm: ctx.get('llm'), defaultModel: ctx.get('agentDefaultModel') }
+      const services = { llm: ctx.get('llm'), defaultModel: ctx.get('agentDefaultModel'), consolidationModel }
       const result = await callModel(services, system, user, maxTokens, signal)
       return result || { text: '', usage: null }
     },

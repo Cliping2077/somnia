@@ -56,7 +56,7 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 
 - Memories, episodes, snapshots, and reports are plain files under `~/.somnia/memory` (or the folder you pass with `--dir`). Somnia has no server of its own.
 - By default no model is called, so nothing is sent anywhere. The installer prints this notice, the MCP server prints one on stderr when a model is enabled, and the Dream Journal shows which case applies at the top of the page.
-- **A model is used only if you turn one on.** `--provider env` (for `somnia mcp` and `somnia ui`) sends selected conversation excerpts and your existing memories to the provider behind the API key in your environment (`SOMNIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`). `--sampling` asks your MCP client's own model instead.
+- **A model is used only if you turn one on.** `--provider env` (for `somnia mcp` and `somnia ui`) sends selected conversation excerpts and your existing memories to the provider behind the API key in your environment (`SOMNIA_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`). `--sampling` asks your MCP client's own model instead. To pick a different model only for consolidation, set `SOMNIA_CONSOLIDATION_MODEL` (see [docs/consolidation-cost.md](docs/consolidation-cost.md)).
 - **DeepSeek Harness is different.** Its adapter consolidates with the model you selected in Harness. If that is a remote provider, selected excerpts and memory entries are sent to it.
 - Common secrets, emails, and card numbers are redacted before anything is stored, but the filter is best-effort. Treat the store and its archives as sensitive.
 

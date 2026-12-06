@@ -64,9 +64,12 @@ export function parseJudge(reply) {
 }
 
 /** Arms and context limits for one configuration. */
-export function armsFor({ ablate = false, wideBytes } = {}) {
-  if (!ablate) return ARMS
-  return wideBytes ? [...ABLATION_ARMS, 'bm25Wide', 'somniaWide'] : ABLATION_ARMS
+export function armsFor({ ablate = false, wideBytes, only } = {}) {
+  const all = !ablate ? ARMS : (wideBytes ? [...ABLATION_ARMS, 'bm25Wide', 'somniaWide'] : ABLATION_ARMS)
+  if (!only || only.length === 0) return all
+  const unknown = only.filter((arm) => !all.includes(arm))
+  if (unknown.length > 0) throw new Error(`Unknown arm(s): ${unknown.join(', ')}`)
+  return all.filter((arm) => only.includes(arm))
 }
 
 function limitsFor({ contextBytes = ABLATION_BYTES, contextPassages, wideBytes } = {}) {
@@ -89,7 +92,7 @@ const inputBytes = ({ system, user }) => Buffer.byteLength(system) + Buffer.byte
 const upperInput = (request) => inputBytes(request) + 256
 const upperCost = (request) => cost(upperInput(request), request.maxTokens)
 
-function loadPilot({ heldout = false } = {}) {
+export function loadPilot({ heldout = false } = {}) {
   const raw = readFileSync(new URL('./locomo10.json', import.meta.url))
   const receivedBlob = createHash('sha1').update(`blob ${raw.length}\0`).update(raw).digest('hex')
   if (receivedBlob !== BLOB) throw new Error('LoCoMo file does not match the pinned author revision.')
@@ -121,9 +124,10 @@ function loadPilot({ heldout = false } = {}) {
         && (typeof question.answer === 'string' || typeof question.answer === 'number')
         && String(question.answer).trim() && typeof question.question === 'string' && question.question.trim())
       if (!item) throw new Error(`Sample ${index} lacks a scored question in category ${category}.`)
-      return { category, text: item.question, answer: String(item.answer) }
+      return { category, text: item.question, answer: String(item.answer), evidence: (item.evidence || []).map(String) }
     })
-    return { id: String(sample.sample_id ?? index), turns, questions }
+    const goldEvidence = [...new Set(sample.qa.flatMap((question) => (question.evidence || []).map(String)))]
+    return { id: String(sample.sample_id ?? index), turns, questions, goldEvidence }
   })
   return { cases, dataset: DATASET, sha256: createHash('sha256').update(raw).digest('hex') }
 }
@@ -307,22 +311,46 @@ export function tokenF1(prediction, groundTruth) {
   return (2 * prec * rec) / (prec + rec)
 }
 
+/** Which gold evidence turns ended up cited by an active consolidated memory (no model involved). */
+export function memoryStatsOf(sample, somnia) {
+  const entries = somnia.memory().entries.filter((entry) => !entry.superseded)
+  const cited = new Set()
+  for (const entry of entries) {
+    for (const id of entry.source?.episodes || []) cited.add(String(id))
+    for (const step of entry.history || []) for (const id of step.source?.episodes || []) cited.add(String(id))
+  }
+  const questionEvidence = [...new Set(sample.questions.flatMap((question) => question.evidence || []))]
+  const gold = sample.goldEvidence || []
+  return { sampleId: sample.id, entries: entries.length, citedTurns: cited.size,
+    questionEvidence: questionEvidence.length, questionEvidenceCited: questionEvidence.filter((id) => cited.has(id)).length,
+    goldEvidence: gold.length, goldEvidenceCited: gold.filter((id) => cited.has(id)).length }
+}
+
+function totalsOf(stats) {
+  const sum = (key) => stats.reduce((total, item) => total + item[key], 0)
+  return { entries: sum('entries'), citedTurns: sum('citedTurns'), questionEvidence: sum('questionEvidence'),
+    questionEvidenceCited: sum('questionEvidenceCited'), goldEvidence: sum('goldEvidence'), goldEvidenceCited: sum('goldEvidenceCited') }
+}
+
 export async function evaluate(cases, complete, detailsOut = null, { ablate = false, judge = false, ...config } = {}) {
   const arms = armsFor({ ablate, ...config })
   const limits = limitsFor(config)
   const usage = Object.fromEntries(arms.map((arm) => [arm, {
     questions: 0, correct: 0, f1Sum: 0, input: 0, output: 0, contextBytes: 0, passages: 0, judged: 0,
   }]))
-  const consolidation = { input: 0, output: 0, calls: 0 }
+  const consolidation = { input: 0, output: 0, calls: 0, cachedInput: 0 }
+  const memoryStats = []
   const judging = { calls: 0, input: 0, output: 0, unparsed: 0, skippedUnknown: 0 }
   for (const sample of cases) {
     await withSomnia(sample, async (request) => {
       const result = await complete(request)
       consolidation.input += result.input
       consolidation.output += result.output
+      consolidation.cachedInput += result.cached || 0
       consolidation.calls += 1
       return result
     }, async (somnia, retrievalOnly) => {
+      memoryStats.push(memoryStatsOf(sample, somnia))
       for (const question of sample.questions) {
         const context = contexts(sample, somnia, retrievalOnly, question, limits)
         const detail = detailsOut && { sampleId: sample.id, category: question.category, question: question.text, gold: question.answer, answers: {} }
@@ -385,6 +413,7 @@ export async function evaluate(cases, complete, detailsOut = null, { ablate = fa
         averageContextPassages: passages / questions,
         estimatedUncachedUsd: cost(input + consolidationInputTokens, output + consolidationOutputTokens) } : {}) }]
   }))
+  Object.defineProperty(perArm, 'memory', { enumerable: false, value: { cachedConsolidationInputTokens: consolidation.cachedInput, perConversation: memoryStats, totals: totalsOf(memoryStats) } })
   if (!judge) return perArm
   Object.defineProperty(perArm, 'judge', { enumerable: false, value: { ...judging, estimatedUncachedUsd: cost(judging.input, judging.output) } })
   return perArm
@@ -421,12 +450,13 @@ async function deepseekCompletion(key, { system, user, maxTokens, signal }) {
       || !Number.isSafeInteger(output) || output < 0) {
     throw new Error('DeepSeek did not return a complete answer and token accounting. No retry was made.')
   }
-  return { text: choice.message.content, input, output }
+  const cached = Number.isSafeInteger(data.usage?.prompt_cache_hit_tokens) ? data.usage.prompt_cache_hit_tokens : 0
+  return { text: choice.message.content, input, output, cached }
 }
 
 async function main() {
   const { values } = parseArgs({ options: { run: { type: 'boolean' }, heldout: { type: 'boolean' }, ablate: { type: 'boolean' },
-    'max-usd': { type: 'string' }, details: { type: 'boolean' }, judge: { type: 'boolean' },
+    'max-usd': { type: 'string' }, details: { type: 'boolean' }, judge: { type: 'boolean' }, arms: { type: 'string' }, case: { type: 'string' },
     'context-bytes': { type: 'string' }, 'context-passages': { type: 'string' }, 'wide-bytes': { type: 'string' } } })
   const positive = (name) => {
     if (values[name] === undefined) return undefined
@@ -436,9 +466,13 @@ async function main() {
   }
   const config = { contextBytes: positive('context-bytes'), contextPassages: positive('context-passages'), wideBytes: positive('wide-bytes') }
   if ((config.contextBytes || config.contextPassages || config.wideBytes) && !values.ablate) throw new Error('Context limits apply to --ablate runs.')
-  const options = { ablate: values.ablate, judge: values.judge, ...config }
+  const only = values.arms ? values.arms.split(',').map((arm) => arm.trim()).filter(Boolean) : undefined
+  const options = { ablate: values.ablate, judge: values.judge, ...config, ...(only ? { only } : {}) }
   const limits = limitsFor(config)
-  const { cases, dataset, sha256 } = loadPilot({ heldout: values.heldout })
+  const loaded = loadPilot({ heldout: values.heldout })
+  const { dataset, sha256 } = loaded
+  const cases = values.case ? loaded.cases.filter((sample) => values.case.split(',').includes(sample.id)) : loaded.cases
+  if (cases.length === 0) throw new Error('No conversation matches --case.')
   const plan = await makePlan(cases, options)
   const metadata = { dataset, sha256, model: MODEL,
     questions: cases.map((sample) => [sample.id, sample.questions.map((q) => q.category)]), plan,
@@ -465,7 +499,7 @@ async function main() {
     ? 'normalized exact match + stemmed tokenF1 + LLM judge (same model, LoCoMo-style generous CORRECT/WRONG prompt, blind to arm; "Unknown" graded WRONG without a call)'
     : 'normalized exact match + stemmed tokenF1'
   console.log(JSON.stringify({ mode: 'live', ...metadata, maxUsd, scoring, results,
-    ...(results.judge ? { judge: results.judge } : {}), spentUsdTracker: complete.spent(), ...(details ? { details } : {}) }, null, 2))
+    ...(results.judge ? { judge: results.judge } : {}), memory: results.memory, spentUsdTracker: complete.spent(), ...(details ? { details } : {}) }, null, 2))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

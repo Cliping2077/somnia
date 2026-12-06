@@ -4,7 +4,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { apply, buildRecallMessage, RECALL_MARKER } from './index.js'
-import { createSomnia, toWellFormedString } from './core.js'
+import { createSomnia, EPISODE_SALIENT_MAX, toWellFormedString } from './core.js'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-adapter-'))
 const tool = { current: null }
@@ -132,7 +132,7 @@ test('an idle backlog resumes once the cooldown expires and stops when drained',
     } },
     agentDefaultModel: { currentSelection: () => ({ provider: 'synthetic-provider', model: 'synthetic-model' }) },
   })
-  for (let index = 0; index < 70; index += 1) {
+  for (let index = 0; index < EPISODE_SALIENT_MAX + 10; index += 1) {
     handlers.get('session/event')({ id: 'backlog' }, { type: 'user/message', data: {
       source: { kind: 'user' }, content: `Remember the synthetic production checklist item ${index} before deployment.`,
     } })
@@ -148,9 +148,9 @@ test('an idle backlog resumes once the cooldown expires and stops when drained',
   }
   handlers.get('agent/status')({ agent: { id: 'backlog' }, status: 'idle' })
   await expireTimer(60_000)
-  assert.deepEqual(freshCounts, [60])
+  assert.deepEqual(freshCounts, [EPISODE_SALIENT_MAX])
   await expireTimer(6 * 60 * 60 * 1000)
-  assert.deepEqual(freshCounts, [60, 10])
+  assert.deepEqual(freshCounts, [EPISODE_SALIENT_MAX, 10])
   assert.equal(timers.size, 0)
 })
 

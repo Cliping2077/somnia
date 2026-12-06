@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { makePlan, evaluate, budgetedCompletion, parseJudge, armsFor } from './deepseek-pilot.mjs'
+import { EPISODE_SALIENT_MAX } from '../packages/core/src/somnia.js'
 
 const turns = [{ session: 'session_1', id: 'd1', text: '2023-05-08 · Alex: Remember: My cat is called Maple.' }]
 const cases = [{ id: 'case', turns, questions: [{ text: 'What is the cat called?', answer: 'Maple', category: 1 }] }]
@@ -117,7 +118,7 @@ test('the retrieval-only store does not see the dream arm’s consolidated entry
 })
 
 test('ablation offers every eligible turn to the model even in one long session', async () => {
-  const turns = Array.from({ length: 61 }, (_, index) => ({
+  const turns = Array.from({ length: EPISODE_SALIENT_MAX + 1 }, (_, index) => ({
     session: 'session_1', id: `episode-${index}`, text: `Remember: my test record contains benchmark entry ${index}.`,
   }))
   const appeared = new Set()

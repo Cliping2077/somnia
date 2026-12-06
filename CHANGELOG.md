@@ -1,5 +1,31 @@
 # Changelog / 更新日志
 
+## Unreleased
+
+Smaller consolidation requests when Somnia consolidates with a model. Not released yet. Details and measurements: `docs/consolidation-cost.md`.
+
+### English
+
+- One consolidation sends up to 120 new excerpts and 30,000 characters (was 60 and 18,000), and the model may return up to 40 operations (was 20). Fewer requests means the instructions and existing memories are sent fewer times.
+- Shorter consolidation instructions with the same rules, and a compact request with the same JSON shape: long ids become short aliases that are mapped back before writing, repeated date stamps and capture times are sent once, verbatim repeats at the same date are sent once, and long pasted log runs are shortened in the request only. Stored excerpts are unchanged and quotes are still checked against them.
+- Triage: pure small talk and pasted tool output with almost no prose are left out of consolidation requests. Instructions and corrections are always kept. Left-out excerpts stay stored and searchable.
+- Idle batching: a background consolidation with fewer than 30 new excerpts (and under 6,000 characters) waits for more, unless an instruction or correction is pending, the oldest excerpt has waited 6 hours, or you start it yourself. Waiting excerpts are already searchable.
+- Optional consolidation model, off by default: `SOMNIA_CONSOLIDATION_MODEL` for `--provider env` (falls back to `SOMNIA_MODEL`, then the provider default), sent as an advisory hint with `--sampling`; `consolidationModel` for the DSH plugin.
+- Fix: a message starting with "Remember:" was treated as a speaker label and its instruction was missed by the idle surprise gate.
+- On the LoCoMo held-out set (3 conversations, 12 questions, DeepSeek, same day) consolidation used 152,279 input and 43,693 output tokens versus 342,157 and 56,360 for 1.3.3. The LLM judge scored 7 of 12 for both. Fewer memories were written and fewer gold evidence turns were cited by a memory (315 of 436 versus 349 of 436). 12 questions is too small a sample to show small quality differences.
+- Evaluation: `eval/deepseek-pilot.mjs` gains `--arms`, `--case`, cache-hit token counts and per-conversation memory statistics.
+
+### 简体中文
+
+- 一次整理最多发送 120 条新片段、30,000 字符（原来 60 条、18,000 字符），模型每次最多可以返回 40 个操作（原来 20 个）。请求次数少了，说明文字和现有记忆也就少发几次。
+- 更短的整理说明（规则不变），以及结构不变但更紧凑的请求：长 id 换成短别名，写入前换回；重复的日期和记录时间只发一次；同一日期下逐字重复的片段只发一次；大段粘贴的日志只在请求里缩短。保存的片段不变，引用仍然对照原文校验。
+- 预先筛选：只有客套话的消息、几乎没有文字的工具输出，不放进整理请求。指令和纠正一律保留。没放进请求的片段仍然保存、仍可搜索。
+- 空闲时攒够再整理：后台整理时，新片段少于 30 条（且不到 6,000 字符）就先等一等；有待处理的指令或纠正、最早的片段已等 6 小时、或者你手动整理时，立即整理。等待中的片段已经可以搜索。
+- 可选的整理专用模型（默认关闭）：`--provider env` 用 `SOMNIA_CONSOLIDATION_MODEL`（没设置时依次用 `SOMNIA_MODEL` 和服务商默认模型），`--sampling` 时作为建议发给客户端；DSH 插件用 `consolidationModel` 选项。
+- 修复：以 "Remember:" 开头的消息会被当成说话人标签，空闲时的意外度闸门因此漏看了这条指令。
+- 在 LoCoMo 留出集上（3 段对话、12 道题、DeepSeek、同一天运行），整理用了 152,279 输入 token 和 43,693 输出 token，1.3.3 是 342,157 和 56,360。LLM 评判两者都答对 7/12。写入的记忆更少，被记忆引用的标注证据也更少（436 条中 315 条，1.3.3 是 349 条）。12 道题样本太小，看不出细小的质量差别。
+- 评测：`eval/deepseek-pilot.mjs` 新增 `--arms`、`--case`、缓存命中 token 统计和每段对话的记忆统计。
+
 ## v1.3.3
 
 Somnia 1.3.3 adds an optional, off-by-default way to find memories that use different words, changes what existing memories are sent when Somnia consolidates with a model, and fixes a bug that could rewrite a memory's id. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. The README download links for the two ZIPs now point to the latest release, so they no longer go stale.

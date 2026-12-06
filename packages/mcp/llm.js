@@ -3,6 +3,15 @@
  * Supports OpenAI-compatible (DeepSeek / OpenAI) and Anthropic / Gemini REST endpoints
  * when an API key is present in environment variables.
  */
+/**
+ * Model used for consolidation requests. SOMNIA_CONSOLIDATION_MODEL wins, then SOMNIA_MODEL, then the
+ * provider default. Unset means the same behavior as before this setting existed.
+ */
+export function consolidationModel(env = process.env, fallback) {
+  const pick = (value) => (typeof value === 'string' && value.trim() ? value.trim() : '')
+  return pick(env.SOMNIA_CONSOLIDATION_MODEL) || pick(env.SOMNIA_MODEL) || fallback
+}
+
 export function createEnvGenerator(env = process.env, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== 'function') return undefined
 
@@ -18,7 +27,7 @@ export function createEnvGenerator(env = process.env, fetchImpl = globalThis.fet
     if (deepseekKey || openaiKey) {
       const baseUrl = (env.SOMNIA_BASE_URL || (deepseekKey ? 'https://api.deepseek.com/v1' : 'https://api.openai.com/v1')).replace(/\/+$/, '')
       const apiKey = deepseekKey || openaiKey
-      const model = env.SOMNIA_MODEL || (deepseekKey ? 'deepseek-chat' : 'gpt-4o-mini')
+      const model = consolidationModel(env, deepseekKey ? 'deepseek-chat' : 'gpt-4o-mini')
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -41,7 +50,7 @@ export function createEnvGenerator(env = process.env, fetchImpl = globalThis.fet
       }
     }
     if (anthropicKey) {
-      const model = env.SOMNIA_MODEL || 'claude-3-5-haiku-latest'
+      const model = consolidationModel(env, 'claude-3-5-haiku-latest')
       const res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -66,7 +75,7 @@ export function createEnvGenerator(env = process.env, fetchImpl = globalThis.fet
       return { text, usage: data?.usage || null }
     }
     if (geminiKey) {
-      const model = env.SOMNIA_MODEL || 'gemini-2.5-flash'
+      const model = consolidationModel(env, 'gemini-2.5-flash')
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
       const res = await fetchImpl(url, {
         method: 'POST',
