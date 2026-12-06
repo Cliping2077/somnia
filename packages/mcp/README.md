@@ -3,6 +3,15 @@
 [简体中文](#本地-mcp)
 
 A local stdio MCP server for saving, searching, and reviewing Somnia memories.
+
+## Claude Code plugin
+
+This folder is also the Somnia plugin for Claude Code. It runs `bin.js` as a local stdio MCP server, keeps memories in the local Somnia directory, and makes no model calls unless you explicitly enable a provider.
+
+```text
+/plugin marketplace add Cliping2077/somnia
+/plugin install somnia@somnia-marketplace
+```
 From an extracted preview ZIP, see the [first-run checklist](../../README.md#quick-start)
 for supported clients. The installer configures one client at a time.
 

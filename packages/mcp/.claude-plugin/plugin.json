@@ -2,12 +2,19 @@
   "name": "somnia",
   "displayName": "Somnia Sleep-Stage Memory",
   "version": "1.3.0",
-  "description": "Sleep-stage long-term memory for AI agents with native Nightcap Clawd sleep indicator, scoped niches, and quote-verified Dream Journal.",
+  "description": "Sleep-stage long-term memory for AI agents: a local stdio MCP server with scoped niches and a quote-verified Dream Journal.",
   "author": {
     "name": "Cliping2077",
     "url": "https://github.com/Cliping2077"
   },
   "homepage": "https://cliping2077.github.io/somnia/",
   "repository": "https://github.com/Cliping2077/somnia",
-  "license": "MIT AND MPL-2.0"
+  "license": "MIT AND MPL-2.0",
+  "keywords": [
+    "memory",
+    "long-term-memory",
+    "mcp",
+    "agent-memory",
+    "dream-journal"
+  ]
 }
