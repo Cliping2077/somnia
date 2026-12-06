@@ -64,6 +64,20 @@ test('pasted tool output is shortened in the prompt only', () => {
   assert.equal(promptText('one line'), 'one line')
 })
 
+test('captured (single-line) stack traces are shortened and, when they are most of a message, left out', () => {
+  const trace = 'Build log: ' + Array.from({ length: 8 }, (_, i) => `at compile (a.js:${i}:1)`).join(' ') + ' ERROR 500 build failed'
+  assert.equal(promptText(trace), 'Build log: at compile (a.js:0:1) at compile (a.js:1:1) […] ERROR 500 build failed')
+  assert.equal(isLowValueEpisode(trace), true)
+  const python = 'Traceback (most recent call last): ' + Array.from({ length: 7 }, (_, i) => `File "/app/x${i}.py", line ${i + 3}, in run`).join(' ') + ' ValueError: bad'
+  assert.equal(isLowValueEpisode(python), true)
+  const decision = 'We decided to move auth into a separate service next sprint. The current error is: at login (auth.js:10:2) at handler (srv.js:4:9) at run (x.js:1:1) at main (y.js:2:2), which shows the token check fails.'
+  assert.equal(isLowValueEpisode(decision), false)
+  assert.match(promptText(decision), /^We decided to move auth.*\[…\]/)
+  const question = 'Why does compile fail at a.js:3:1 when I run npm test? I changed the config yesterday.'
+  assert.equal(promptText(question), question)
+  assert.equal(isLowValueEpisode(question), false)
+})
+
 test('triage leaves out pure small talk and log dumps, never instructions or corrections', () => {
   for (const text of ['Bye!', 'You too, take care!', 'Thanks so much 😊', 'haha nice']) assert.equal(isLowValueEpisode(text), true, text)
   const dump = Array.from({ length: 10 }, (_, i) => `2026-12-06T10:0${i % 10}:00 GET /api/v1/items/${i} 200 12ms`).join('\n')

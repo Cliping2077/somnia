@@ -760,8 +760,15 @@ const ALIASABLE = (id) => id.length > 20
 const ALIAS_SHAPE = /^[EM]\d+$/
 
 /** Shorten pasted tool output inside an excerpt for the prompt only; the stored excerpt is unchanged. */
+// One stack-trace frame as it looks after capture joined the lines: `at fn (file.js:12:3)` or `File "x.py", line 4, in f`.
+export const STACK_FRAME = /(?:\bat\s+[\w.$<>\[\]]+\s*\([^()\s]*:\d+(?::\d+)?\)|\bat\s+[^\s()]+:\d+:\d+|File\s+"[^"]+",\s+line\s+\d+(?:,\s+in\s+\S+)?)/g
+
 export function promptText(value) {
-  const textValue = String(value)
+  // Captured excerpts are single-line: keep the first two frames of a long stack trace and drop the rest.
+  const textValue = String(value).replace(new RegExp(`(?:${STACK_FRAME.source}\\s*){4,}`, 'g'), (run) => {
+    const frames = run.match(STACK_FRAME) || []
+    return `${frames.slice(0, 2).join(' ')} […] `
+  })
   const lines = textValue.split('\n')
   if (lines.length < 8) return textValue
   const kept = []

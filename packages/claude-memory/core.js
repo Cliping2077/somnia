@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 export { referenceDateOf, resolveRelativeTimes, whenLine } from './consolidate.js'
-import { OPS_SYSTEM, applyOps, buildOpsRequest, resolveOpIds, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, referenceDateOf, rehearseConsolidation, resolveRelativeTimes, scopeLine, whenLine } from './consolidate.js'
+import { OPS_SYSTEM, STACK_FRAME, applyOps, buildOpsRequest, resolveOpIds, isPersonalNiche, migrateEntries, normalizeCues, normalizeHostId, normalizeScope, normalizeVisibility, opsPrompt, referenceDateOf, rehearseConsolidation, resolveRelativeTimes, scopeLine, whenLine } from './consolidate.js'
 
 export { isPersonalNiche, normalizeHostId, normalizeVisibility }
 
@@ -722,6 +722,9 @@ export function isLowValueEpisode(body) {
     const lines = value.split('\n')
     const codeLines = lines.filter((line) => /^\s*(?:at\s+\S+\(|File "|\{|\}|[$#>]\s|\d{4}-\d\d-\d\d[T ]\d\d:|[A-Z]+\s+\d{3}\b|[\w.]+Error\b|\s{4})/.test(line)).length
     if (prose / value.length < 0.35 || (lines.length >= 6 && codeLines / lines.length >= 0.8)) return true
+    // Captured text is single-line, so also look for a pasted stack trace that makes up most of the message.
+    const frames = value.match(STACK_FRAME) || []
+    if (frames.length >= 6 && frames.join('').length / value.length >= 0.6) return true
   }
   return false
 }
