@@ -30,7 +30,7 @@ test('WordPiece is greedy longest-match with ## continuations and [UNK] fallback
 })
 
 // A fake provider: two orthogonal topics so a lexically unrelated query can still match.
-const topic = (text) => /pottery|ceramic|clay|for fun/i.test(text) ? [1, 0] : /tax|invoice/i.test(text) ? [0, 1] : null
+const topic = (text) => /pottery|ceramic|clay/i.test(text) ? [1, 0] : /tax|invoice/i.test(text) ? [0, 1] : null
 const fakeProvider = (extra = {}) => ({ weight: 0.8, floor: 0.2, vectorOf: (text) => topic(text), ...extra })
 
 function store(semantic) {
@@ -65,7 +65,7 @@ test('without a provider, or with a broken one, retrieval is exactly the keyword
 test('a semantic provider surfaces a match that shares no keyword with the question', () => {
   const plain = store()
   // Not a list question, so the keyword category expansion does not apply either.
-  const query = 'does she do anything for fun'
+  const query = 'anything new about pottery'
   assert.ok(!plain.somnia.retrieve(query, 10).episodes.some((e) => /ceramics/.test(e.text)), 'keyword search alone misses it')
   const hybrid = store(fakeProvider())
   const top = hybrid.somnia.retrieve(query, 10).episodes
@@ -119,6 +119,8 @@ test('download refuses bytes that do not match the pinned SHA-256 and installs n
   assert.deepEqual(fs.readdirSync(dir), [])
   const failing = async () => ({ ok: false, status: 503 })
   await assert.rejects(downloadModel({ dir, fetchImpl: failing }), /HTTP 503/)
+  await assert.rejects(downloadModel({ dir, fetchImpl: async () => { throw new TypeError('fetch failed') } }), /Could not reach huggingface\.co/)
+  assert.deepEqual(fs.readdirSync(dir), [])
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -143,6 +145,24 @@ test('real model: verified install and a paraphrase match', { skip: !realModel &
   const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0)
   const q = provider.vectorOf('what creative hobbies does she have')
   assert.ok(dot(q, provider.vectorOf('I painted a sunset and went to a pottery class')) > dot(q, provider.vectorOf('My tax invoice is due on Friday')))
+  // End to end with the real model: related words are found, vague intent is not (documented limitation).
+  const make = (semantic) => {
+    let clock = Date.UTC(2024, 0, 1)
+    const storeDir = tmp('real-store')
+    const somnia = createSomnia({ dir: storeDir, now: () => clock++, ...(semantic ? { semantic } : {}) })
+    somnia.capture('s1', 'Last month I signed up for a ceramics class and made my first clay bowl.')
+    somnia.capture('s1', 'My dentist appointment got moved to next Tuesday at 3pm.')
+    somnia.capture('s1', 'The mechanic said my vehicle needs new brakes.')
+    return { somnia, storeDir }
+  }
+  const plain = make()
+  const hybrid = make(provider)
+  for (const [query, expected] of [['pottery', /ceramics/], ['car trouble', /mechanic/]]) {
+    assert.equal(plain.somnia.retrieve(query, 5).episodes.length, 0, `keyword search misses "${query}"`)
+    assert.match(hybrid.somnia.retrieve(query, 5).episodes[0]?.text || '', expected)
+  }
+  assert.equal(hybrid.somnia.retrieve('what do I do for fun', 5).episodes.length, 0, 'vague intent stays unmatched')
+  for (const s of [plain, hybrid]) fs.rmSync(s.storeDir, { recursive: true, force: true })
   fs.rmSync(dir, { recursive: true, force: true })
 })
 

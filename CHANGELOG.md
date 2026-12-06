@@ -4,13 +4,13 @@
 
 ### English
 
-- Optional semantic recall, off by default: `somnia semantic on` downloads a small local static embedding model (`minishlab/potion-base-8M`, MIT, about 31 MB, pinned revision with SHA-256 checks) into `~/.somnia/models`, and search then adds a similarity bonus to the keyword score. Embedding runs locally; nothing is sent anywhere. The MCP server starts as before and loads the model on the first search; any problem with the model falls back to keyword search. No new npm dependencies. See `docs/semantic-recall.md`.
+- Optional semantic recall, off by default: `somnia semantic on` downloads a small local static embedding model (`minishlab/potion-base-8M`, MIT, about 31 MB, pinned revision with SHA-256 checks) into `~/.somnia/models`, and the memory tool's `recall` then adds a similarity bonus to the keyword score (`search`, automatic injection by hooks, and the Dream Journal are unchanged). Embedding runs locally; nothing is sent anywhere. The MCP server starts as before and loads the model on the first recall; any problem with the model falls back to keyword search. No new npm dependencies. See `docs/semantic-recall.md`.
 - Consolidation input: existing memories are sent in a compact form without default fields. When a store has more than 80 memories, the ones related to the new excerpts and the most recently touched are sent instead of the first 80. New excerpts in one request are capped at 18,000 characters; the rest wait for the next consolidation instead of being dropped.
 - Evaluation: `eval/locomo-evidence.mjs --semantic` and a list-question breakdown; `eval/consolidation-cost.mjs` measures consolidation prompt size offline with a local stand-in model.
 
 ### 简体中文
 
-- 可选的语义检索（默认关闭）：执行 `somnia semantic on` 会下载一个本地静态词向量模型（`minishlab/potion-base-8M`，MIT，约 31 MB，固定版本并校验 SHA-256）到 `~/.somnia/models`，之后检索会在关键词得分上加一个相似度加分。计算全在本机，不发送任何数据。MCP 服务启动方式不变，第一次检索时才加载模型；模型有任何问题都会退回关键词检索。没有新增 npm 依赖。详见 `docs/semantic-recall.md`。
+- 可选的语义检索（默认关闭）：执行 `somnia semantic on` 会下载一个本地静态词向量模型（`minishlab/potion-base-8M`，MIT，约 31 MB，固定版本并校验 SHA-256）到 `~/.somnia/models`，之后记忆工具的 `recall` 会在关键词得分上加一个相似度加分（`search`、钩子自动注入和梦境手账不变）。计算全在本机，不发送任何数据。MCP 服务启动方式不变，第一次 recall 时才加载模型；模型有任何问题都会退回关键词检索。没有新增 npm 依赖。详见 `docs/semantic-recall.md`。
 - 整理记忆时的输入：现有记忆以精简格式发送（省略默认字段）。记忆超过 80 条时，发送与新片段相关的和最近更新的记忆，而不是前 80 条。单次请求的新片段上限为 18,000 字符，其余的留到下一次整理，不会丢弃。
 - 评测：`eval/locomo-evidence.mjs --semantic` 和列举类问题的分项统计；`eval/consolidation-cost.mjs` 用本地模拟模型离线统计整理请求的大小。
 

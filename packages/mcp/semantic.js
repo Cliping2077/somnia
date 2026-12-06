@@ -86,7 +86,12 @@ export async function downloadModel({ dir = modelDir(), fetchImpl = globalThis.f
     }
     const url = `https://huggingface.co/${SEMANTIC_MODEL.repo}/resolve/${SEMANTIC_MODEL.revision}/${name}`
     log(`${name}: downloading ${(bytes / 1e6).toFixed(1)} MB from huggingface.co`)
-    const response = await fetchImpl(url, { redirect: 'follow' })
+    let response
+    try {
+      response = await fetchImpl(url, { redirect: 'follow' })
+    } catch (error) {
+      throw new Error(`Could not reach huggingface.co to download ${name} (${error?.cause?.code || error?.message || error}). Check the internet connection; behind a proxy, set HTTPS_PROXY and NODE_USE_ENV_PROXY=1 (Node 22.21+ or 24+). Semantic recall stays off.`)
+    }
     if (!response.ok) throw new Error(`Download failed for ${name}: HTTP ${response.status}`)
     const body = Buffer.from(await response.arrayBuffer())
     const digest = createHash('sha256').update(body).digest('hex')
@@ -222,7 +227,8 @@ export function createSemanticProvider({ dir = modelDir(), onError, cacheLimit =
           model = loadStaticModel(dir)
         } catch (error) {
           failed = true
-          if (typeof onError === 'function') onError(error)
+          const reason = String(error?.message || error).slice(0, 160)
+          if (typeof onError === 'function') onError(new Error(`Semantic recall model could not be loaded (${reason}); using keyword search. Run "somnia semantic on" to repair it.`))
           return null
         }
       }

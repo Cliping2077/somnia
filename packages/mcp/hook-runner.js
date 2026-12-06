@@ -9,7 +9,6 @@
 import path from 'node:path'
 import { captureChunks, createSomnia, normalizeHostId, normalizeText, redactSecrets, resolveSomniaDir, toWellFormedString } from './core.js'
 import { writeHostActivity } from './index.js'
-import { semanticFor } from './semantic.js'
 
 const argv = process.argv.slice(2)
 const opt = (flag, fallback) => {
@@ -30,10 +29,7 @@ process.stdin.on('end', async () => {
 
   const reportedCwd = payload.cwd ?? payload.workspace?.current_dir
   const scope = typeof reportedCwd === 'string' && path.isAbsolute(reportedCwd) ? path.resolve(reportedCwd) : undefined
-  // Opt-in semantic recall for injected memories. Loads lazily (only when memories are injected) and
-  // never writes to stdout; on any failure it falls back to keyword search.
-  const semantic = semanticFor(dir, { onError: () => {} })
-  const somnia = createSomnia({ dir, access: { host, scope }, ...(semantic ? { semantic } : {}) })
+  const somnia = createSomnia({ dir, access: { host, scope } })
   if (!somnia.isHostEnabled(host)) {
     process.stdout.write('{}\n')
     return

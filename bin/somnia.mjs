@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { createSomnia, resolveSomniaDir } from '../packages/core/src/somnia.js'
-import { SEMANTIC_MODEL, downloadModel, modelDir, modelInstalled, semanticEnabled, semanticFor, setSemanticEnabled } from '../packages/core/src/semantic.js'
+import { SEMANTIC_MODEL, downloadModel, modelDir, modelInstalled, semanticEnabled, setSemanticEnabled } from '../packages/core/src/semantic.js'
 import { detectHosts, installHosts, uninstallHosts } from '../lib/installer.js'
 import { startUiServer } from '../lib/ui-server.js'
 import { createMcpServer, serveStdio } from '../packages/mcp/index.js'
@@ -189,9 +189,7 @@ try {
     case 'search': {
       const query = option('--query') || argv.slice(1).find((value) => !value.startsWith('--'))
       if (!query) throw new Error('usage: somnia search "query" [--host <host>]')
-      const semantic = semanticFor(dir, { onError: (error) => console.error(`Somnia: ${error.message}`) })
-      const searcher = semantic ? createSomnia({ dir, semantic }) : somnia
-      const entries = await searcher.action({ action: 'search', query, host: option('--host') })
+      const entries = await somnia.action({ action: 'search', query, host: option('--host') })
       for (const entry of entries) console.log(`[${entry.section}${entry.originHost ? '@' + entry.originHost : ''}] ${entry.text}`)
       break
     }
