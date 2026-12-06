@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-sleep-memory",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Somnia: sleep-stage long-term memory for AI agents — episodic buffer, dream rewrite, downscale, snapshots (DeepSeek Harness adapter)",
   "type": "module",
   "license": "MIT AND MPL-2.0",

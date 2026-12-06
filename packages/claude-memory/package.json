@@ -1,6 +1,6 @@
 {
   "name": "claude-plugin-sleep-memory",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Native Claude Code Mod & statusline for Somnia — Starry-Nightcap Pixel Clawd + Anthropic Sans sleep indicator in the thinking slot",
   "type": "module",
   "license": "MIT AND MPL-2.0",

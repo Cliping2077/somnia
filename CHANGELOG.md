@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+## v1.3.1
+
+Somnia 1.3.1 is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. The GitHub release ZIP downloads remain the existing v1.3.0 assets.
+
 ### English
+
+- Published `@cliping2077/somnia@1.3.1`, which includes the Dream Journal, privacy-notice, and README changes already on `main`.
 
 - Dream Journal: consolidating from the journal (or any local run with a model) now processes every client's episodes and keeps each memory's origin client, writes one report for the whole run, and takes one snapshot per run. Snapshots with unchanged contents are not repeated.
 - Dream Journal: memories show their scope; you can select several memories and pin, unpin, make private, share, or remove them at once (removal asks first and saves one snapshot). The report is formatted and translated, snapshots show local time and memory count, the sleep previews are translated and use the configured idle time, and section names are translated in the Chinese page.
@@ -10,6 +16,9 @@
 - README: one recommended install command and a first-5-minutes path, a privacy and data-flow section, a plain explanation of the word "sleep", and a tested-and-known-limitations section. `npm run eval` runs reproducible checks on synthetic conversations.
 
 ### 简体中文
+
+- 根目录、`@somnia/core`、`@cliping2077/somnia` 和各客户端适配器一并更新为 1.3.1。GitHub 上的 ZIP 下载仍指向已有的 v1.3.0 资源。
+- 已发布 `@cliping2077/somnia@1.3.1`，其中包含已在 `main` 上的梦境手账、隐私说明和 README 改动。
 
 - 梦境手账：从手账（或任何带模型的本地整理）发起整理时，会处理所有客户端的对话片段并保留每条记忆的来源客户端，整次整理只写一份报告、只存一个快照；内容没变的快照不再重复保存。
 - 梦境手账：记忆卡片显示适用范围；可多选后一次性置顶、取消置顶、设为私有、共享或删除（删除前会确认并先存一个快照）。报告有了排版并支持中文，快照显示本地时间和记忆条数，睡眠预览已翻译并使用设置的空闲时间，中文页面里的分类名也已翻译。
