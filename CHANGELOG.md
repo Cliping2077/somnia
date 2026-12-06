@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## v1.3.2
+
+Somnia 1.3.2 improves how memories are dated and retrieved, and adds checks to the evaluation scripts. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. The GitHub release ZIP downloads remain the existing v1.3.0 assets and do not include these changes; the npm package does.
+
+### English
+
+- Dates: relative times in a conversation ("yesterday", "last week", "two years ago", "last Friday", "in 2019") are resolved against the date of that conversation, not the day the memory is consolidated. The resolved date is stored on the memory, added to its search cues, and shown next to retrieved excerpts and injected memory, for example `(when: yesterday = 2023-07-02)`. Vague phrases such as "a few weeks ago" are left unresolved instead of guessed.
+- Context packing: when excerpts and consolidated memories compete for a limited context, the original excerpts now keep a reserved share (60%) before memories are added, so a burst of new memories cannot push the supporting excerpt out. The size limits are configurable in the evaluation script.
+- Retrieval for list questions ("what activities…", "what do they share"): the search now also considers excerpts from the same person that name concrete items, and moves near-duplicate excerpts behind distinct ones. In our tests the effect was small.
+- Evaluation scripts: an optional AI judge (`--judge`, uses the same model that answers, so treat its scores as generous), configurable context limits, fixed development / held-out / final LoCoMo splits, and `--max-passages` for the offline retrieval check. The judge never sees which method produced an answer.
+- Evaluation fix: the LongMemEval script cut every message off at 600 characters, so most of each long message was never stored. It now stores whole messages. This changes only the evaluation script, not the memory engine.
+- No benchmark results are claimed in this release. The question sets we ran are small, and answer quality over long projects has not been validated.
+
+### 简体中文
+
+- 根目录、`@somnia/core`、`@cliping2077/somnia` 和各客户端适配器一并更新为 1.3.2。GitHub 上的 ZIP 下载仍指向已有的 v1.3.0 资源，不含本次改动；npm 包含有。
+- 日期：对话里的相对时间（“昨天”“上周”“两年前”“上周五”“2019 年”）现在按那段对话本身的日期换算，而不是按整理记忆的那天。换算出的日期会存到记忆上，加入检索线索，并显示在检索到的原文片段和注入的记忆旁，例如 `(when: yesterday = 2023-07-02)`。“几周前”这类模糊说法不会硬猜，保持原样。
+- 上下文拼装：原文片段和整理后的记忆争抢有限的上下文时，原文片段先保留 60% 的名额，再放记忆，这样一批新记忆不会把证据片段挤出去。评测脚本里可以调整大小上限。
+- 列举类问题（“做过哪些活动”“有哪些共同爱好”）：检索会额外考虑同一个人提到具体事物的片段，并把内容几乎重复的片段排到不重复的后面。在我们的测试里效果不大。
+- 评测脚本：新增可选的 AI 评分（`--judge`，用的是回答问题的同一个模型，分数偏宽松，请这样理解）、可调的上下文上限、固定的开发 / 留出 / 最终 LoCoMo 划分，以及离线检索检查的 `--max-passages`。评分时看不到答案是哪种方法给出的。
+- 评测修复：LongMemEval 脚本原来把每条消息截断在 600 个字符，较长消息的大部分根本没有存进去。现在存完整消息。这只影响评测脚本，不影响记忆引擎。
+- 本版本不宣称任何评测成绩。我们跑的题目数量很少，长期项目中的回答质量也尚未验证。
+
 ## v1.3.1
 
 Somnia 1.3.1 is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. The GitHub release ZIP downloads remain the existing v1.3.0 assets.

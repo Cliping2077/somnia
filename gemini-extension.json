@@ -1,6 +1,6 @@
 {
   "name": "somnia",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Sleep-stage long-term memory for AI agents \u2014 consolidates idle sessions into scoped, quote-verified memories with Instant Wake.",
   "mcpServers": {
     "somnia": {
