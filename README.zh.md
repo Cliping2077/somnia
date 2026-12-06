@@ -21,6 +21,13 @@ npx github:Cliping2077/somnia install --host claude --hooks
 gemini extensions install https://github.com/Cliping2077/somnia
 ```
 
+Claude Code 插件市场：
+
+```text
+/plugin marketplace add Cliping2077/somnia
+/plugin install somnia@somnia-marketplace
+```
+
 - **DeepSeek Harness 专用插件包**：[直接下载 `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)，解压后在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹启用（参见 [DSH 安装指南](docs/install-dsh.md)）。
 - **离线多客户端安装包**：[下载 `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)（内含 Windows `install-windows.cmd`、macOS `install-macos.command`、Linux `install.sh` 双击脚本及 Chrome/Edge 网页扩展 `packages/web-sleep`）。
 - **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN` 查看记忆、核对原文引证、逐条开启/撤回跨端共享或恢复快照。
@@ -147,4 +154,4 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 ## 开源协议与所有权保护
 
-Copyright © 2026 Jiahong Chen ([@Cliping2077](https://github.com/Cliping2077))。睡眠蒸馏核心引擎与《梦境手账》（`packages/core`、`lib`、`bin`）采用 **`MPL-2.0`** 协议（任何修改核心文件后的再分发均须开源回馈并保留署名），各宿主薄适配层采用 **`MIT`** 协议，品牌与视觉标识受 [`TRADEMARK.md`](TRADEMARK.md) 保护。
+Copyright © 2026 [@Cliping2077](https://github.com/Cliping2077)。睡眠蒸馏核心引擎与《梦境手账》（`packages/core`、`lib`、`bin`）采用 **`MPL-2.0`** 协议（任何修改核心文件后的再分发均须开源回馈并保留署名），各宿主薄适配层采用 **`MIT`** 协议，品牌与视觉标识受 [`TRADEMARK.md`](TRADEMARK.md) 保护。

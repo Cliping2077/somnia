@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Copyright (c) 2026 Jiahong Chen (@Cliping2077) — https://github.com/Cliping2077/somnia
+// Copyright (c) 2026 Cliping2077 — https://github.com/Cliping2077/somnia
 /**
  * Scoped, operation-based memory consolidation with Dream Rehearsal verification.
  *

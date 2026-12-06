@@ -1,6 +1,6 @@
 Somnia Tiered Open-Source License (MPL-2.0 AND MIT)
 
-Copyright (c) 2026 Jiahong Chen (@Cliping2077)
+Copyright (c) 2026 Cliping2077
 Project Homepage & Canonical Repository: https://github.com/Cliping2077/somnia
 
 ========================================================================
@@ -8,7 +8,7 @@ PART I — TIERED LICENSING & OWNERSHIP NOTICE
 ========================================================================
 
 All copyright and original authorship rights in Somnia are owned by
-Jiahong Chen (@Cliping2077). To balance strong source-level attribution
+Cliping2077. To balance strong source-level attribution
 and anti-closed-fork protection on the core engine with friction-free
 integration across AI agent ecosystems, Somnia uses file-level tiered
 open-source licensing:
@@ -44,7 +44,7 @@ PART II — MIT LICENSE (HOST ADAPTERS & PLUGIN GLUE)
 
 MIT License
 
-Copyright (c) 2026 Jiahong Chen (@Cliping2077)
+Copyright (c) 2026 Cliping2077
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

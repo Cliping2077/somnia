@@ -22,6 +22,13 @@ npx github:Cliping2077/somnia install --host claude --hooks
 gemini extensions install https://github.com/Cliping2077/somnia
 ```
 
+Claude Code plugin marketplace:
+
+```text
+/plugin marketplace add Cliping2077/somnia
+/plugin install somnia@somnia-marketplace
+```
+
 - **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
 - **Offline multi-client ZIP**: [Download `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip) (includes Windows `install-windows.cmd`, macOS `install-macos.command`, Linux `install.sh`, and Chrome/Edge `packages/web-sleep` extension).
 - **Dream Journal Web UI**: Inspect consolidated memories, source quotes, snapshots, and per-memory cross-client sharing (`npx github:Cliping2077/somnia ui`).
@@ -228,4 +235,4 @@ answers still need broader evaluation.
 
 ## License & Ownership
 
-Copyright © 2026 Jiahong Chen ([@Cliping2077](https://github.com/Cliping2077)). Core sleep-consolidation engine (`packages/core`, `lib`, `bin`) is licensed under **MPL-2.0**; thin host adapters are licensed under **MIT**. See [`LICENSE`](LICENSE) and [`TRADEMARK.md`](TRADEMARK.md).
+Copyright © 2026 [@Cliping2077](https://github.com/Cliping2077). Core sleep-consolidation engine (`packages/core`, `lib`, `bin`) is licensed under **MPL-2.0**; thin host adapters are licensed under **MIT**. See [`LICENSE`](LICENSE) and [`TRADEMARK.md`](TRADEMARK.md).
