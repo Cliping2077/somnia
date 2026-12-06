@@ -28,6 +28,12 @@ Claude Code 插件市场：
 /plugin install somnia@somnia-marketplace
 ```
 
+其他支持本地 stdio 的 MCP 客户端，可直接用 npm 包 [`@cliping2077/somnia`](https://www.npmjs.com/package/@cliping2077/somnia)：
+
+```json
+{ "mcpServers": { "somnia": { "command": "npx", "args": ["-y", "@cliping2077/somnia"] } } }
+```
+
 - **DeepSeek Harness 专用插件包**：[直接下载 `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip)，解压后在 **插件 → 安装本地插件包** 中选择 `dsh-memory` 文件夹启用（参见 [DSH 安装指南](docs/install-dsh.md)）。
 - **离线多客户端安装包**：[下载 `somnia-multi-client-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip)（内含 Windows `install-windows.cmd`、macOS `install-macos.command`、Linux `install.sh` 双击脚本及 Chrome/Edge 网页扩展 `packages/web-sleep`）。
 - **本地《梦境手账》面板**：运行 `npx github:Cliping2077/somnia ui --lang zh-CN` 查看记忆、核对原文引证、逐条开启/撤回跨端共享或恢复快照。
@@ -131,7 +137,7 @@ node bin/somnia.mjs sync-rules --scope 项目名 --out AGENTS.md
 
 使用 Node.js 22 或更高版本。在代码仓库内配置 `git config core.hooksPath .githooks`，
 可在提交时检查暂存区，在推送时检查整个待推送的提交范围。新增或变更的媒体及其他
-二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证全部五个发布包（`@somnia/core`、`dsh-plugin-sleep-memory`、`@somnia/mcp`、`claude-plugin-sleep-memory`、`gemini-plugin-sleep-memory`）的实际归档与入口加载。GitHub 验证流程需要手动触发，流程仅做验证。
+二进制文件需要单独做隐私审查。`node scripts/verify-release.mjs` 在本地验证全部五个发布包（`@somnia/core`、`dsh-plugin-sleep-memory`、`@cliping2077/somnia`、`claude-plugin-sleep-memory`、`gemini-plugin-sleep-memory`）的实际归档与入口加载。GitHub 验证流程需要手动触发，流程仅做验证。
 
 DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份核心文件副本
 （`core.js`、`consolidate.js`、`file-memory.js`）。以 `packages/core/src` 为准：
@@ -143,7 +149,7 @@ DSH 插件以普通目录安装，所以 `packages/dsh-memory` 里带了一份�
 
 ## 其他 Agent
 
-**`@somnia/core`** 是独立于客户端的记忆引擎，需要一个存储目录和一个 `generate()` 函数。**`@somnia/mcp`** 为兼容的本地客户端提供记忆工具。DeepSeek Harness 适配器将记忆引擎接入 Harness 的生命周期和界面。
+**`@somnia/core`** 是独立于客户端的记忆引擎，需要一个存储目录和一个 `generate()` 函数。**`@cliping2077/somnia`** 为兼容的本地客户端提供记忆工具。DeepSeek Harness 适配器将记忆引擎接入 Harness 的生命周期和界面。
 
 移植 = 实现 [docs/porting.md](docs/porting.md) 里的六个钩子，复用 `packages/core/src/somnia.js`。DSH 适配层（`packages/dsh-memory/index.js`）是参考实现。
 

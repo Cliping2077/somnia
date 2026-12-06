@@ -1,4 +1,4 @@
-<!-- mcp-name: io.github.cliping2077/somnia -->
+<!-- mcp-name: io.github.Cliping2077/somnia -->
 # Somnia
 
 Somnia is an open-source sleep-stage memory system for AI agents. After 10 minutes of idle time, it consolidates selected conversation excerpts into scoped, quote-verified memories and displays a subtle native sleep indicator right inside your host's thinking slot—waking with Instant Wake when you type again.
@@ -27,6 +27,12 @@ Claude Code plugin marketplace:
 ```text
 /plugin marketplace add Cliping2077/somnia
 /plugin install somnia@somnia-marketplace
+```
+
+Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](https://www.npmjs.com/package/@cliping2077/somnia)):
+
+```json
+{ "mcpServers": { "somnia": { "command": "npx", "args": ["-y", "@cliping2077/somnia"] } } }
 ```
 
 - **DeepSeek Harness standalone bundle**: [Download `somnia-dsh-v1.3.0.zip`](https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip), extract it, and select the `dsh-memory` folder in **Plugins → Install local bundle** ([DSH guide](docs/install-dsh.md)).
@@ -180,7 +186,7 @@ Somnia retrieval, and Somnia with consolidation.
 Use Node.js 22 or newer. Set `git config core.hooksPath .githooks` in the
 checkout to validate staged Git objects and the complete outbound commit range.
 New or changed media and other binary files require a separate privacy review.
-Run `node scripts/verify-release.mjs` to verify all five package archives (`@somnia/core`, `dsh-plugin-sleep-memory`, `@somnia/mcp`, `claude-plugin-sleep-memory`, `gemini-plugin-sleep-memory`) locally.
+Run `node scripts/verify-release.mjs` to verify all five package archives (`@somnia/core`, `dsh-plugin-sleep-memory`, `@cliping2077/somnia`, `claude-plugin-sleep-memory`, `gemini-plugin-sleep-memory`) locally.
 The GitHub verification workflow starts only when dispatched and does not
 publish packages automatically.
 
@@ -198,7 +204,7 @@ memory updates, and writing a report you can review.
 ## Other agents
 
 **`@somnia/core`** provides the host-independent memory engine. It takes a
-storage directory and a `generate()` function. **`@somnia/mcp`** exposes memory
+storage directory and a `generate()` function. **`@cliping2077/somnia`** exposes memory
 tools to compatible local clients. The DeepSeek Harness adapter connects the
 core to the Harness lifecycle and interface.
 

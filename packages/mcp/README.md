@@ -1,4 +1,4 @@
-# @somnia/mcp
+# @cliping2077/somnia
 
 [简体中文](#本地-mcp)
 
@@ -12,6 +12,24 @@ This folder is also the Somnia plugin for Claude Code. It runs `bin.js` as a loc
 /plugin marketplace add Cliping2077/somnia
 /plugin install somnia@somnia-marketplace
 ```
+
+## npm
+
+Requires Node.js 22 or newer. Add a local stdio server to your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "somnia": {
+      "command": "npx",
+      "args": ["-y", "@cliping2077/somnia"]
+    }
+  }
+}
+```
+
+Add `"--dir", "/absolute/path/to/memory"` to `args` to keep a separate memory directory for one client. `npx @cliping2077/somnia --help` lists the options.
+
 From an extracted preview ZIP, see the [first-run checklist](../../README.md#quick-start)
 for supported clients. The installer configures one client at a time.
 

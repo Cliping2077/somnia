@@ -29,7 +29,7 @@ const packages = [
   },
   {
     directory: 'mcp',
-    name: '@somnia/mcp',
+    name: '@cliping2077/somnia',
     files: [
       'bin.js',
       'consolidate.js',

@@ -1,5 +1,5 @@
 /**
- * @somnia/mcp — Zero-dependency MCP server + OpenAI Codex CLI 0.171+ sleeping-dot statusline.
+ * @cliping2077/somnia — Zero-dependency MCP server + OpenAI Codex CLI 0.171+ sleeping-dot statusline.
  *
  * Exposes host-bound memory actions. Store administration stays in the local CLI and journal.
  */

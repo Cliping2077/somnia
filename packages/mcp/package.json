@@ -1,10 +1,11 @@
 {
-  "name": "@somnia/mcp",
+  "name": "@cliping2077/somnia",
   "version": "1.3.0",
-  "description": "Zero-dependency MCP server, lifecycle hook runner, and Codex CLI native sleeping-dot statusline for Somnia",
+  "description": "Local stdio MCP server for Somnia sleep-stage memory: save, search, and review scoped, quote-verified memories. Zero runtime dependencies.",
   "type": "module",
   "license": "MIT AND MPL-2.0",
   "bin": {
+    "somnia": "./bin.js",
     "somnia-mcp": "./bin.js",
     "somnia-hook": "./hook-runner.js"
   },
@@ -21,7 +22,21 @@
     "core.js",
     "consolidate.js",
     "file-memory.js",
-    "README.md"
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "memory",
+    "long-term-memory",
+    "agent-memory",
+    "claude",
+    "codex"
   ],
   "author": {
     "name": "Cliping2077",
@@ -29,8 +44,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Cliping2077/somnia.git"
+    "url": "git+https://github.com/Cliping2077/somnia.git",
+    "directory": "packages/mcp"
   },
   "homepage": "https://cliping2077.github.io/somnia/",
-  "mcpName": "io.github.cliping2077/somnia"
+  "bugs": {
+    "url": "https://github.com/Cliping2077/somnia/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "mcpName": "io.github.Cliping2077/somnia"
 }
