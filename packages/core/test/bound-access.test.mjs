@@ -197,3 +197,38 @@ test('Windows store lock keeps the original error if permission is persistently 
   assert.equal(fs.existsSync(path.join(dir, 'memory.json')), false)
   assert.equal(fs.existsSync(lock), false)
 })
+
+test('a project hook can inject a memory the default MCP server saved without a workspace', async (t) => {
+  const dir = fixture(t)
+  // Default install: MCP is bound to the host only, hooks are bound to the project cwd.
+  const mcp = createSomnia({ dir, access: { host: 'claude' } })
+  const hook = createSomnia({ dir, access: { host: 'claude', scope: '/tmp/my-project' } })
+  const other = createSomnia({ dir, access: { host: 'claude', scope: '/tmp/other-project' } })
+  const saved = await mcp.action({
+    action: 'save', kind: 'preference',
+    text: 'Always format code with Prettier before committing.',
+    scope: { object: 'formatting', situation: 'before git commit' },
+  })
+  assert.equal(saved.workspaceScope, undefined)
+  assert.match(hook.injectText('Please commit the formatting changes'), /Prettier/)
+  assert.match(other.injectText('Please commit the formatting changes'), /Prettier/)
+  assert.equal(createSomnia({ dir, access: { host: 'codex', scope: '/tmp/my-project' } }).injectText('Please commit'), '')
+})
+
+test('a hook in one project injects that project\'s captured memories and not another project\'s', async (t) => {
+  const dir = fixture(t)
+  const projectA = '/tmp/my-project'
+  const projectB = '/tmp/other-project'
+  const hookA = createSomnia({ dir, access: { host: 'claude', scope: projectA } })
+  const hookB = createSomnia({ dir, access: { host: 'claude', scope: projectB } })
+  await hookA.action({ action: 'save', kind: 'preference', text: 'This project uses pnpm. Never run npm or npx.', scope: { object: 'package manager' } })
+  await hookB.action({ action: 'save', kind: 'preference', text: 'This project uses yarn.', scope: { object: 'package manager' } })
+  assert.match(hookA.injectText('install dependencies'), /pnpm/)
+  assert.doesNotMatch(hookA.injectText('install dependencies'), /yarn/)
+  assert.match(hookB.injectText('install dependencies'), /yarn/)
+  assert.doesNotMatch(hookB.injectText('install dependencies'), /pnpm/)
+  // The default MCP server, which has no workspace, can still read both of this host's project memories.
+  const mcp = createSomnia({ dir, access: { host: 'claude' } })
+  const listed = (await mcp.action({ action: 'list' })).map((entry) => entry.text).sort()
+  assert.deepEqual(listed, ['This project uses pnpm. Never run npm or npx.', 'This project uses yarn.'].sort())
+})

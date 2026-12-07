@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Somnia Native Sleep Indicator",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "description": "Mounts host-native sleep indicators (Gemini 2-phase wave/star & live SVG slow-replay, Starry-Nightcap Clawd, ChatGPT dot, DeepSeek whale tail) in the exact thinking slot after 10 idle minutes.",
   "content_scripts": [
     {

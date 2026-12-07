@@ -1160,7 +1160,11 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
   function canHostSee(item, callerHost) {
     const caller = boundHost || normalizeHostId(callerHost)
     if (!caller) return true
-    if (bound && (!isHostEnabled(caller) || item?.workspaceScope !== workspaceScope)) return false
+    if (bound && !isHostEnabled(caller)) return false
+    // Memories scoped to another workspace stay hidden. Memories with no workspace — the default
+    // MCP install does not pass --workspace — stay visible to this host in every project. A bound
+    // adapter with no workspace can likewise see this host's project-scoped memories.
+    if (bound && item?.workspaceScope && workspaceScope && item.workspaceScope !== workspaceScope) return false
     const callerCfg = hostConfig(caller)
     if (!callerCfg.enabled) return false
     const origin = normalizeHostId(item?.originHost || item?.host)
