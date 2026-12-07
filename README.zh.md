@@ -2,8 +2,9 @@
 
 ### 你上周告诉 AI 编程助手的话，这周它就忘了。Somnia 帮你在本地记住。
 
-<p align="center"><img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="560" /></p>
-<p align="center"><sub>助手闲着的时候，Somnia 在后台整理记忆，客户端里会显示它在打盹；你一打字它就醒。</sub></p>
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="560" />
+
+<sub>助手闲着的时候，Somnia 在后台整理记忆，客户端里会显示它在打盹；你一打字它就醒。</sub>
 
 有些项目规矩只存在于对话里：“我们用 pnpm，不用 npm”“别手改生成的文件”。Somnia 在你说的时候就把它们记下来，连同原话一起存在你电脑上的文件夹里，之后的会话里再交还给助手。不需要你另外写一份规矩文件，也不用费心维护。
 
@@ -15,7 +16,7 @@ npx github:Cliping2077/somnia install
 
 [English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
 
-<p align="center"><img src="docs/media/demo.gif" alt="三步演示。第 1 步：在第一次会话里用户输入“Always use pnpm in this project, never npm”。第 2 步：梦境手账把它整理成记忆“This project uses pnpm. Never run npm or npx.”，并保留用户那句话作为原文出处。第 3 步：之后的会话里，Somnia 的钩子把这条记忆放进助手的上下文，助手运行 pnpm install。" width="760" /></p>
+<img src="docs/media/demo.gif" alt="三步演示。第 1 步：在第一次会话里用户输入“Always use pnpm in this project, never npm”。第 2 步：梦境手账把它整理成记忆“This project uses pnpm. Never run npm or npx.”，并保留用户那句话作为原文出处。第 3 步：之后的会话里，Somnia 的钩子把这条记忆放进助手的上下文，助手运行 pnpm install。" width="760" />
 
 <sub>**演示说明（动图里的文字是英文）。** 第一次会话：你说出一条规矩。闲置一段时间（默认 10 分钟）或点一下“整理”后，Somnia 把它整理成记忆，并保留你的原话作为出处。第二次会话：开始前，Somnia 的钩子把这条记忆放进助手的上下文。钩子输出、梦境手账和上下文内容都是 Somnia 的真实输出；处理整理请求的模型是本地的替身，助手那行 `pnpm install` 是预先写好的，所以录制这个演示不需要任何付费调用。重新生成：`node docs/media/demo/build.mjs`。</sub>
 

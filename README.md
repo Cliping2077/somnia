@@ -2,8 +2,9 @@
 
 ### Your AI coding agent forgets what you told it last week. Somnia remembers it, locally.
 
-<p align="center"><img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="560" /></p>
-<p align="center"><sub>While your agent is idle, Somnia tidies its memories in the background, and the client shows it napping. Type anything and it wakes up.</sub></p>
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="560" />
+
+<sub>While your agent is idle, Somnia tidies its memories in the background, and the client shows it napping. Type anything and it wakes up.</sub>
 
 Some of your project's rules only ever exist in conversation: "we use pnpm, never npm", "don't hand-edit the generated files". Somnia captures them as you say them, keeps them in a folder on your computer with the quote they came from, and puts them back in front of the agent in later sessions. There is no rules file to write or keep up to date.
 
@@ -15,7 +16,7 @@ Works with **Claude Code · Codex · Gemini CLI · Cursor · Windsurf · DeepSee
 
 [简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
 
-<p align="center"><img src="docs/media/demo.gif" alt="Demo in three steps. 1: in session 1 the user types 'Always use pnpm in this project, never npm'. 2: the Dream Journal consolidates it into the memory 'This project uses pnpm. Never run npm or npx.' with the user's sentence as its source quote. 3: in a later session Somnia's hook adds that memory to the agent's context and the agent runs pnpm install." width="760" /></p>
+<img src="docs/media/demo.gif" alt="Demo in three steps. 1: in session 1 the user types 'Always use pnpm in this project, never npm'. 2: the Dream Journal consolidates it into the memory 'This project uses pnpm. Never run npm or npx.' with the user's sentence as its source quote. 3: in a later session Somnia's hook adds that memory to the agent's context and the agent runs pnpm install." width="760" />
 
 <sub>**What the demo shows.** Session 1: you state a rule. After the idle time (10 minutes by default) or one click on *Consolidate*, Somnia turns it into a memory that keeps your sentence as its source. Session 2: Somnia's hook puts the memory into the agent's context before it starts. The hook, the Dream Journal and the context block are Somnia's real output. The model that answers the consolidation request is a local stand-in, and the agent's `pnpm install` line is scripted, so the demo needs no paid call. Rebuild it with `node docs/media/demo/build.mjs`.</sub>
 
