@@ -1,11 +1,40 @@
-<!-- mcp-name: io.github.Cliping2077/somnia -->
 # Somnia
 
-Somnia is long-term memory for AI coding agents such as Claude Code, Codex, and Gemini CLI. It keeps memories in a folder on your computer, ties each consolidated memory to a quote from the conversation it came from, and lets you review, share, or remove them in a local journal. "Sleep" is only a name: it means consolidating memories while the agent is idle (10 minutes by default). Somnia is not a sleep-health app. While the agent is idle, supported clients show a small sleeping indicator in their own interface, and typing wakes it at once.
+### Your AI coding agent forgets what you told it last week. Somnia remembers it, locally.
 
-[简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)**
+Some of your project's rules only ever exist in conversation: "we use pnpm, never npm", "don't hand-edit the generated files". Somnia captures them as you say them, keeps them in a folder on your computer with the quote they came from, and puts them back in front of the agent in later sessions. There is no rules file to write or keep up to date.
 
-<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="640" />
+```sh
+npx github:Cliping2077/somnia install
+```
+
+Works with **Claude Code · Codex · Gemini CLI · Cursor · Windsurf · DeepSeek Harness** and any MCP client. Needs Node.js 22+. By default Somnia calls no model and sends nothing anywhere (DeepSeek Harness uses the model you picked there). The installer lists every file it would change and asks first. In Claude Code and Codex, add `--hooks` for the automatic behavior in the demo below (see [Quick Start](#quick-start)).
+
+[简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
+
+<p align="center"><img src="docs/media/demo.gif" alt="Demo in three steps. 1: in session 1 the user types 'Always use pnpm in this project, never npm'. 2: the Dream Journal consolidates it into the memory 'This project uses pnpm. Never run npm or npx.' with the user's sentence as its source quote. 3: in a later session Somnia's hook adds that memory to the agent's context and the agent runs pnpm install." width="760" /></p>
+
+<sub>**What the demo shows.** Session 1: you state a rule. After the idle time (10 minutes by default) or one click on *Consolidate*, Somnia turns it into a memory that keeps your sentence as its source. Session 2: Somnia's hook puts the memory into the agent's context before it starts. The hook, the Dream Journal and the context block are Somnia's real output. The model that answers the consolidation request is a local stand-in, and the agent's `pnpm install` line is scripted, so the demo needs no paid call. Rebuild it with `node docs/media/demo/build.mjs`.</sub>
+
+## Does it help?
+
+We ran a small experiment. Three earlier sessions in which the user states eight house rules (pnpm only, never hand-edit generated files, add a CHANGELOG line for every user-facing change, and so on), then six new coding tasks that never mention the rules. Each task ran 3 times in four setups, so 18 runs each, all with `deepseek-flash`:
+
+- **A:** no memory.
+- **B:** Somnia's memory, built from the three earlier sessions.
+- **C:** the same eight rules written by hand in an `AGENTS.md`, no Somnia.
+- **D:** the `AGENTS.md` and Somnia together.
+
+| | A: no memory | B: Somnia | C: `AGENTS.md` | D: both |
+| --- | ---: | ---: | ---: | ---: |
+| Rule violations (8 checks × 18 runs) | 27 | 5 | 2 | 4 |
+| Runs with zero violations | 1/18 | 13/18 | 16/18 | 14/18 |
+| Hidden functional tests passed | 18/18 | 18/18 | 18/18 | 18/18 |
+| Agent input tokens (18 calls) | 33,090 | 44,007 | 40,740 | 51,657 |
+
+**How to read it.** A rules file you have written already covers the rules you have written down, and in this run it did slightly better than Somnia alone (2 violations against 5). Adding Somnia on top of the file did not improve on the file (4 against 2). Somnia is for the rules you only said in conversation and never wrote down: it captured them automatically, with no file to maintain, and the agent with its memory broke 5 rules where the agent with no memory broke 27.
+
+**Limits.** This is one small synthetic repo (14 files) with rules and tasks we wrote ourselves, so read it as "Somnia carried these stated rules into later sessions", not as a productivity number or a benchmark. The agent is a stripped-down single-call agent with no tool loop that never sees test output; a real agent that runs tests might catch some of these mistakes itself. It is 18 runs per setup with one model at temperature 0.7, and A/B were run in a different session and price window than C/D, so treat small gaps as noise. Memory also costs input tokens (B used about 33% more than A). Most of what A got wrong was `npm test` instead of `pnpm test`, plus missing CHANGELOG lines and hand edits to a generated file. The 5 violations that remained with Somnia were 3 edits to a generated file (the agent also ran the generator) and 2 missing CHANGELOG lines on a test-only task. The repo's own test suite passed 16 to 17 of 18 times in every setup, and the failures came from tests the agents wrote, not from the rules. Setup, scorer, raw answers and the rerun command: [`eval/ab-lab` at commit `8e5fb29` on the `ab-experiment` branch](https://github.com/Cliping2077/somnia/tree/8e5fb29/eval/ab-lab).
 
 ## Quick Start
 
@@ -51,6 +80,12 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 - **Optional semantic recall** (off by default): `npx github:Cliping2077/somnia semantic on` (or `npx -y @cliping2077/somnia semantic on`) downloads a small embedding model once (~31 MB, stored in `~/.somnia/models`) so recall can also find memories that use related words. It runs on your computer and nothing leaves it; the download is the only network use. Turn it off with `semantic off`; if the model is missing, Somnia falls back to keyword search. It is weak for Chinese. Behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1` for the download. Details: [docs/semantic-recall.md](docs/semantic-recall.md).
 
 </details>
+
+## What Somnia is
+
+Somnia is long-term memory for AI coding agents such as Claude Code, Codex, and Gemini CLI. It keeps memories in a folder on your computer, ties each consolidated memory to a quote from the conversation it came from, and lets you review, share, or remove them in a local journal. "Sleep" is only a name: it means consolidating memories while the agent is idle (10 minutes by default). Somnia is not a sleep-health app. While the agent is idle, supported clients show a small sleeping indicator in their own interface, and typing wakes it at once.
+
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="640" />
 
 ## Privacy and data flow
 

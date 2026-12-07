@@ -7,8 +7,13 @@ const oidPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
 const privateDirectory = /(?:^|\/)(?:\.env(?:\.[^/]*)?|\.git|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.agents|private|secrets?|screenshots?|recordings?|user data|browser profiles?|profile \d+)(?:\/|$)/i
 const privateFilename = /(?:^|[_. -])(?:tokens?|passwords?|credentials?|screenshots?)(?:[_. -]|$)|^(?:id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|bookmarks|cookies|history|login data|local state|secure preferences|top sites|web data)$/i
 const unsafeExtension = /\.(?:png|apng|jpe?g|webp|gif|bmp|tiff?|heic|avif|ico|mp4|mov|webm|mkv|avi|mp3|m4a|wav|flac|ogg|pdf|zip|7z|tar|gz|bz2|xz|rar|docx?|xlsx?|pptx?|db|sqlite3?|p12|pfx|key|pem|har)$/i
-const allowedBinaryPaths = new Set(['assets/somnia-icon.png'])
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const gifSignature = Buffer.from('GIF89a', 'latin1')
+// Reviewed binary files: exact path -> required leading bytes. Anything else with a media extension is blocked.
+const allowedBinaryPaths = new Map([
+  ['assets/somnia-icon.png', pngSignature],
+  ['docs/media/demo.gif', gifSignature],
+])
 const confidentialText = [
   /\b(?:gh[pousr]_[\da-z]{20,}|github_pat_[\da-z_]{20,})\b/i,
   /\bsk-(?:proj-|svcacct-)?[\da-z_-]{24,}\b/i,
@@ -100,8 +105,9 @@ function checkEntries(cwd, entries, checkedBlobs = new Set()) {
       throw new PublishSafetyError('Publication blocked because a changed file exceeds the safety scan size limit.')
     }
     const bytes = gitOutput(cwd, 'cat-file', 'blob', entry.sha)
-    if (allowedBinaryPaths.has(entry.path)) {
-      if (size < pngSignature.length || Buffer.compare(bytes.subarray(0, pngSignature.length), pngSignature) !== 0) {
+    const signature = allowedBinaryPaths.get(entry.path)
+    if (signature) {
+      if (size < signature.length || Buffer.compare(bytes.subarray(0, signature.length), signature) !== 0) {
         throw new PublishSafetyError('Publication blocked because a sensitive path or unreviewed binary file changed.')
       }
       checkedBlobs.add(entry.sha)

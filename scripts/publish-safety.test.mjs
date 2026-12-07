@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
@@ -67,7 +67,7 @@ function fixture(t) {
   git('config', 'user.name', 'Synthetic Test')
   git('config', 'user.email', 'test@example.invalid')
   git('config', 'commit.gpgSign', 'false')
-  const put = (path, data) => writeFileSync(join(cwd, path), data)
+  const put = (path, data) => { mkdirSync(dirname(join(cwd, path)), { recursive: true }); writeFileSync(join(cwd, path), data) }
   const commit = (message = 'Synthetic fixture change') => {
     git('add', '--all')
     git('commit', '--quiet', '-m', message)
@@ -256,6 +256,31 @@ test('CLI permits the reviewed Codex plugin icon PNG and still blocks other imag
 test('CLI rejects non-PNG bytes at the reviewed Codex plugin icon path', (t) => {
   const { put, commit, check } = fixture(t)
   put('assets/somnia-icon.png', 'not a png')
+  commit()
+  const { status, stderr } = check()
+  assert.equal(status, 1)
+  assert.match(stderr, /sensitive path/)
+})
+
+test('CLI permits the reviewed README demo GIF, requires a GIF signature, and blocks other GIFs', (t) => {
+  const { put, commit, check } = fixture(t)
+  const gif = Buffer.concat([Buffer.from('GIF89a', 'latin1'), Buffer.from([1, 0, 1, 0, 0, 0])])
+  put('docs/media/demo.gif', gif)
+  commit()
+  const allowed = check()
+  assert.equal(allowed.status, 0)
+  assert.match(allowed.stdout, /safety checks passed/)
+
+  put('docs/media/other.gif', gif)
+  commit()
+  const blocked = check()
+  assert.equal(blocked.status, 1)
+  assert.match(blocked.stderr, /sensitive path/)
+})
+
+test('CLI rejects non-GIF bytes at the reviewed README demo GIF path', (t) => {
+  const { put, commit, check } = fixture(t)
+  put('docs/media/demo.gif', 'not a gif')
   commit()
   const { status, stderr } = check()
   assert.equal(status, 1)

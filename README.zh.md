@@ -1,10 +1,40 @@
 # Somnia
 
-Somnia 是给 Claude Code、Codex、Gemini CLI 等 AI 编程助手用的长期记忆。记忆保存在你电脑上的文件夹里，每条整理后的记忆都附着它来源的那句对话原文，你可以在本地的《梦境手账》里查看、共享或删除。“睡眠”只是名字：指助手空闲时（默认 10 分钟）对记忆做整理，Somnia 不是睡眠健康类应用。助手空闲时，支持的客户端会在自己的界面里显示一个小小的睡眠标记，一敲键盘就立刻醒来。
+### 你上周告诉 AI 编程助手的话，这周它就忘了。Somnia 帮你在本地记住。
 
-[English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)**
+有些项目规矩只存在于对话里：“我们用 pnpm，不用 npm”“别手改生成的文件”。Somnia 在你说的时候就把它们记下来，连同原话一起存在你电脑上的文件夹里，之后的会话里再交还给助手。不需要你另外写一份规矩文件，也不用费心维护。
 
-<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="640" />
+```sh
+npx github:Cliping2077/somnia install
+```
+
+支持 **Claude Code · Codex · Gemini CLI · Cursor · Windsurf · DeepSeek Harness**，以及任何 MCP 客户端。需要 Node.js 22+。默认情况下 Somnia 不调用任何模型，也不会把数据发到任何地方（DeepSeek Harness 用的是你在那里选的模型）。安装器会先列出将要改动的文件，确认后才动手。在 Claude Code 和 Codex 里，加上 `--hooks` 才有下面演示里的自动效果（见[一键安装](#一键安装)）。
+
+[English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
+
+<p align="center"><img src="docs/media/demo.gif" alt="三步演示。第 1 步：在第一次会话里用户输入“Always use pnpm in this project, never npm”。第 2 步：梦境手账把它整理成记忆“This project uses pnpm. Never run npm or npx.”，并保留用户那句话作为原文出处。第 3 步：之后的会话里，Somnia 的钩子把这条记忆放进助手的上下文，助手运行 pnpm install。" width="760" /></p>
+
+<sub>**演示说明（动图里的文字是英文）。** 第一次会话：你说出一条规矩。闲置一段时间（默认 10 分钟）或点一下“整理”后，Somnia 把它整理成记忆，并保留你的原话作为出处。第二次会话：开始前，Somnia 的钩子把这条记忆放进助手的上下文。钩子输出、梦境手账和上下文内容都是 Somnia 的真实输出；处理整理请求的模型是本地的替身，助手那行 `pnpm install` 是预先写好的，所以录制这个演示不需要任何付费调用。重新生成：`node docs/media/demo/build.mjs`。</sub>
+
+## 有用吗？
+
+我们做了一个小实验。先用三次对话让用户说出八条项目规矩（只用 pnpm、不手改生成的文件、每次面向用户的改动都要写更新记录，等等），然后给助手六个新的编程任务，任务里完全不提这些规矩。每个任务在四种设置下各跑 3 次，每种共 18 次，全部使用 `deepseek-flash`：
+
+- **A：** 没有记忆。
+- **B：** Somnia 的记忆，由前三次对话整理而来。
+- **C：** 同样的八条规矩手写进 `AGENTS.md`，不用 Somnia。
+- **D：** `AGENTS.md` 加 Somnia。
+
+| | A：没有记忆 | B：Somnia | C：`AGENTS.md` | D：两者都用 |
+| --- | ---: | ---: | ---: | ---: |
+| 违反规矩的次数（8 项检查 × 18 次） | 27 | 5 | 2 | 4 |
+| 一条规矩都没违反的次数 | 1/18 | 13/18 | 16/18 | 14/18 |
+| 隐藏功能测试通过 | 18/18 | 18/18 | 18/18 | 18/18 |
+| 助手输入 tokens（18 次调用） | 33,090 | 44,007 | 40,740 | 51,657 |
+
+**怎么看这个结果。** 你已经手写下来的规矩，一份规矩文件本来就能覆盖，这次实验里它比单用 Somnia 还略好一点（违规 2 次对 5 次）。在文件之外再加 Somnia，没有比只用文件更好（4 次对 2 次）。Somnia 的用处在于那些你只在对话里说过、从没写下来的规矩：它自动记下来，不需要维护文件。有记忆的助手违反了 5 条，没有记忆的违反了 27 条。
+
+**局限。** 这只是一个小型的合成仓库（14 个文件），规矩和任务都是我们自己写的，所以只能理解为“Somnia 把这些说过的规矩带进了之后的会话”，不是效率数字，也不是正式跑分。助手是简化的单次调用版本，没有工具循环，也看不到测试输出；真实的助手会跑测试，可能自己就能发现其中一些错误。每种设置只有 18 次、只用一个模型（温度 0.7），A/B 和 C/D 又是在不同时段分两次跑的，小差距请当作误差。记忆还要多花输入 tokens（B 比 A 多约 33%）。A 的错误大多是用 `npm test` 代替 `pnpm test`，另外还有漏写更新记录和手改生成文件。用了 Somnia 之后剩下的 5 次违规，是 3 次修改生成文件（助手随后也运行了生成器）和 2 次在只改测试的任务里漏写更新记录。仓库自带的测试，每种设置都通过了 16 到 17 次（共 18 次），失败来自助手自己写的测试，与这些规矩无关。实验设置、评分脚本、原始回答和重跑命令：[`ab-experiment` 分支 `8e5fb29` 提交上的 `eval/ab-lab`](https://github.com/Cliping2077/somnia/tree/8e5fb29/eval/ab-lab)。
 
 ## 一键安装
 
@@ -50,6 +80,12 @@ Claude Code 插件市场：
 - **可选的语义检索**（默认关闭）：运行 `npx github:Cliping2077/somnia semantic on`（或 `npx -y @cliping2077/somnia semantic on`）会一次性下载一个小模型（约 31 MB，存放在 `~/.somnia/models`），回忆（recall）时也能找到用词相近的记忆。计算全在你的电脑上，数据不会外传，唯一的联网就是这次下载。用 `semantic off` 关闭；模型缺失时会自动退回关键词检索。中文效果较弱。使用代理时，下载需要同时设置 `HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1`。详见 [docs/semantic-recall.md](docs/semantic-recall.md)。
 
 </details>
+
+## Somnia 是什么
+
+Somnia 是给 Claude Code、Codex、Gemini CLI 等 AI 编程助手用的长期记忆。记忆保存在你电脑上的文件夹里，每条整理后的记忆都附着它来源的那句对话原文，你可以在本地的《梦境手账》里查看、共享或删除。“睡眠”只是名字：指助手空闲时（默认 10 分钟）对记忆做整理，Somnia 不是睡眠健康类应用。助手空闲时，支持的客户端会在自己的界面里显示一个小小的睡眠标记，一敲键盘就立刻醒来。
+
+<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="640" />
 
 ## 隐私与数据流向
 
