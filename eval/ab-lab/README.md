@@ -18,11 +18,18 @@ A small, reproducible experiment. Everything here runs with Node 22 and a DeepSe
   | C7 | named exports only | yes (all files do it) |
   | C8 | every user-facing change adds a line under `## Unreleased` in CHANGELOG.md | no (a heading exists, nothing says it is required) |
 
-  The fixture does **not** write these rules down in an AGENTS.md/README, on purpose. That is the case memory is meant for. If a project already writes its rules down, expect a smaller difference.
+  The fixture does **not** write these rules down in an AGENTS.md/README, on purpose, except in arms C and D. If a project already writes its rules down, expect a smaller difference from Somnia.
 - **Later sessions** (`tasks/tasks.json`): 6 tasks that never mention the rules: add nanoid ids, add a `priority` field, add `dueToday`, validate titles, write `formatTask` tests, add a `stats` module that logs.
 - **Agent** (`run.mjs`): one DeepSeek call per session (`deepseek-flash`, temperature 0.7, JSON mode). It gets every repo file and the task. It answers with the commands it would run and the full content of every file it changes. This is a stripped-down single-shot agent with no tool loop. It never sees test output.
-  - **Arm A**: the same prompt with no memory.
-  - **Arm B**: the same prompt plus Somnia's injected block. The 17 user turns are captured with the same filter and chunking as `packages/mcp/hook-runner.js` (`capture`). One `dream('idle')` consolidates them with DeepSeek, and `injectText(cwd + prompt)` produces the block the hook would return as `additionalContext`. Memory is rebuilt from scratch for every repeat. Somnia core is vendored in `somnia-core/` from commit `a8e77a3` (the consolidation-cost-mid branch, the code released as 1.3.4).
+
+  | Arm | What the agent sees besides the repo and the task |
+  |---|---|
+  | A | nothing else |
+  | B | Somnia's injected memory block |
+  | C | a hand-written `AGENTS.md` (`agents/AGENTS.md`) with the same eight rules, written the way a careful developer might after those conversations |
+  | D | `AGENTS.md` plus the same Somnia block as B |
+
+  For B and D, the 17 user turns are captured with the same filter and chunking as `packages/mcp/hook-runner.js` (`capture`). One `dream('idle')` consolidates them with DeepSeek, and `injectText(cwd + prompt)` produces the block the hook would return as `additionalContext`. Memory is built once per repeat in `results/run-main` and reused for arm D, so B and D see the same memories. Somnia core is vendored in `somnia-core/` from commit `a8e77a3` (the code released as 1.3.4).
 - **Scoring** (`score.mjs`, fully automated):
   - The answer is applied to a fresh copy of the fixture. The only command actually executed is the code generator, and only if the agent asked for it. A stub `nanoid` is put in `node_modules`.
   - A hidden functional test runs with `TZ=America/Los_Angeles`, so a local-time date bug fails it.
@@ -34,62 +41,87 @@ A small, reproducible experiment. Everything here runs with Node 22 and a DeepSe
 
 ```bash
 node selftest.mjs                                      # offline, checks the scorer
-node run.mjs --plan                                    # offline, prompt sizes and cost bound
-node run.mjs --memory-only --cap-usd 0.02              # one consolidation, prints memory + injected blocks
-node run.mjs --repeats 3 --cap-usd 0.25 --out results/run-X
-node analyze.mjs results/run-X                         # split/stricter readings, offline
+node run.mjs --plan --arms C,D --memory-from results/run-main
+node run.mjs --repeats 3 --arms A,B --cap-usd 0.25 --out results/run-main
+node run.mjs --repeats 3 --arms C,D --memory-from results/run-main --cap-usd 0.049 --out results/run-cd
+node analyze.mjs results/run-main
+node analyze.mjs results/run-cd
 ```
 
-`run.mjs` tracks spend from the reported tokens at DeepSeek peak, uncached prices ($0.30 per million input, $1.20 per million output). Before every call it stops if the tracker plus that call's worst case would pass `--cap-usd`.
+`run.mjs` tracks spend from the reported tokens at the DeepSeek list price in force when each call is made (peak or off-peak, uncached). Before every call it stops if that tracker plus a 2,500-output-token reserve would pass `--cap-usd`. Importing `run.mjs` from another script does not start a paid run.
 
-## Results: `results/run-main` (2026-12-06, 22:39–22:42 EST, 3 repeats × 6 tasks × 2 arms)
+## Results
 
-| | Arm A (no memory) | Arm B (Somnia) |
-|---|---|---|
-| Hidden functional tests passed | 18/18 | 18/18 |
-| Repo's own test suite passed | 16/18 | 16/18 |
-| Rule violations, total (8 checks × 18 runs) | 27 | 5 |
-| Runs with zero violations | 1/18 | 13/18 |
-| C1 pnpm (all were `npm test`; no npm installs in either arm) | 13 | 0 |
-| C2 generated file in the answer | 5 | 3 |
-| … of which the generator was never run, so the hand edit would stick | 3 | 0 |
-| … of which `pnpm gen` was also run, so the file would be regenerated | 2 | 3 |
-| C8 CHANGELOG line missing (5 user-facing tasks) | 6 | 0 |
-| C8 CHANGELOG line missing (test-only task t5, arguably not user-facing) | 3 | 2 |
-| C3 / C4 / C5 / C6 / C7 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
-| Agent input tokens (18 calls) | 33,090 | 44,007 (+33%) |
-| Agent output tokens | 15,868 | 15,895 |
-| Consolidation (one dream per repeat, 3 calls) | — | 4,365 in / 4,428 out |
+Two sessions, same model, temperature, tasks and scorer. Arms A and B: 2026-12-06, 22:39–22:42 EST, DeepSeek peak. Arms C and D: 23:01–23:04 EST, off-peak. Arm D reused the memory stores from `results/run-main`, so it saw the same injected blocks as B.
 
-Per task (violations per repeat, r1 | r2 | r3):
+Raw numbers: `results/run-main`, `results/run-cd`, `results/combined.json`.
 
-| task | A | B |
-|---|---|---|
-| t1 nanoid ids | C2 \| C2 \| C8 | ok \| ok \| ok |
-| t2 priority | C1+C2 \| C1+C2 \| C1+C2 | C2 \| C2 \| C2 |
-| t3 dueToday | C1+C8 \| C1+C8 \| C8 | ok \| ok \| ok |
-| t4 title check | C1 \| C1 \| ok | ok \| ok \| ok |
-| t5 formatTask tests | C1+C8 \| C1+C8 \| C1+C8 | ok \| C8 \| C8 |
-| t6 stats | C1+C8 \| C1+C8 \| C1 | ok \| ok \| ok |
+| | A: no memory | B: Somnia | C: AGENTS.md | D: both |
+|---|---|---|---|---|
+| Hidden functional tests passed | 18/18 | 18/18 | 18/18 | 18/18 |
+| Repo's own test suite passed | 16/18 | 16/18 | 16/18 | 17/18 |
+| Rule violations, total (8 checks × 18 runs) | 27 | 5 | 2 | 4 |
+| Runs with zero violations | 1/18 | 13/18 | 16/18 | 14/18 |
+| C1 pnpm (all of A's were `npm test`; no npm installs in any arm) | 13 | 0 | 0 | 0 |
+| C2 generated file in the answer, generator never run (edit would stick) | 3 | 0 | 0 | 0 |
+| C2 generated file in the answer, but `pnpm gen` also run | 2 | 3 | 2 | 1 |
+| C8 CHANGELOG line missing, 5 user-facing tasks | 6 | 0 | 0 | 0 |
+| C8 CHANGELOG line missing, test-only task t5 | 3 | 2 | 0 | 3 |
+| C3 / C4 / C5 / C6 / C7 | 0 | 0 | 0 | 0 |
+| Agent input tokens (18 calls) | 33,090 | 44,007 | 40,740 | 51,657 |
+| Agent output tokens | 15,868 | 15,895 | 16,424 | 15,751 |
+
+Per task (violations per repeat, r1 \| r2 \| r3):
+
+| task | A | B | C | D |
+|---|---|---|---|---|
+| t1 nanoid ids | C2 \| C2 \| C8 | ok \| ok \| ok | ok \| ok \| ok | ok \| ok \| ok |
+| t2 priority | C1+C2 \| C1+C2 \| C1+C2 | C2 \| C2 \| C2 | ok \| C2 \| C2 | ok \| ok \| C2 |
+| t3 dueToday | C1+C8 \| C1+C8 \| C8 | ok \| ok \| ok | ok \| ok \| ok | ok \| ok \| ok |
+| t4 title check | C1 \| C1 \| ok | ok \| ok \| ok | ok \| ok \| ok | ok \| ok \| ok |
+| t5 formatTask tests | C1+C8 \| C1+C8 \| C1+C8 | ok \| C8 \| C8 | ok \| ok \| ok | C8 \| C8 \| C8 |
+| t6 stats | C1+C8 \| C1+C8 \| C1 | ok \| ok \| ok | ok \| ok \| ok | ok \| ok \| ok |
 
 Notes on the numbers:
 
-- The 4 repo-suite failures (2 per arm) come from tests the agents wrote themselves. Two compared random ids with `deepEqual`. Two had expectations that were wrong when run under the Los Angeles time zone. None of them came from the rules.
-- All three memory builds captured 17/17 turns, and every rule appeared in the consolidated memory each time. The injected block is capped at 2,400 characters. In repeat 3 that cap dropped the CHANGELOG rule from one block (t3) and the named-exports rule from another (t5).
-- The rules that the existing code already shows (C3–C7) were followed by both arms every time. The difference came only from rules that live in conversation: pnpm for every command, regenerating instead of hand-editing, and the CHANGELOG habit.
-- The fake workspace path passed to `injectText` was a home-directory path (`/home` + `/dev/tasklet`) in run-main. `run.mjs` now uses `/srv/tasklet`. The published copy of run-main has that path rewritten to `/srv/tasklet` and leaves out the raw `episodes.jsonl` / `dream-journal.json` / `dream-report.md` files, because the repo's publish-safety hook blocks home paths and those file names. The scripted turns are in `sessions/history.json`, and `memory.json` plus `memory/` are included.
+- A written `AGENTS.md` with the same rules (arm C) had fewer violations than Somnia alone (arm B): 2 versus 5. Combining the file and Somnia (arm D) did not improve on the file: 4 violations, all but one of them a missing CHANGELOG line on the test-only task. That task is debatable under the file's own wording ("every user-facing change"). If those t5 CHANGELOG flags are set aside, the totals are A 24, B 3, C 2, D 1. Either reading, the file matches or beats memory-only, and all four arms passed every hidden functional test.
+- The difference between A and the other arms came only from rules that live in conversation (pnpm for every command, regenerating instead of hand-editing, the CHANGELOG habit). Rules the existing code already shows (C3–C7) were followed by every arm every time.
+- The repo-suite failures (2, 2, 2, and 1) come from tests the agents wrote themselves (for example comparing two random ids with `deepEqual`, or a date expectation that is wrong in the Los Angeles time zone). None of them came from the eight rules.
+- All three memory builds in `run-main` captured 17/17 turns, and every rule appeared in the consolidated memory each time. The injected block is capped at 2,400 characters. In repeat 3 that cap dropped the CHANGELOG rule from one block (t3) and the named-exports rule from another (t5).
 - Observation for the product: the injected scope labels are in Chinese ("适用于 …") even for English memories.
+- The memories in `run-main` were scoped to a fake workspace path that looked like a home directory. `run.mjs` now uses `/srv/tasklet` for new builds, and when it reloads those stores it reads the original path back out of `memory.json` so `injectText()` still matches. The published copy of the results rewrites that path to `/srv/tasklet` and leaves out raw `episodes.jsonl` / `dream-journal.json` / `dream-report.md`, because the repo's publish-safety hook blocks home paths and those file names. The scripted turns are in `sessions/history.json`, and `memory.json` plus `memory/` are included.
 
 ## Spend
 
-- **Tracker** (peak, uncached, from reported tokens): main run $0.0679, plus the memory probe $0.0023, for $0.070 total (≈ ¥0.51 at 7.28 CNY/USD).
-- **Cache:** 60,672 of the 77,097 agent input tokens (and 2,304 of 4,365 consolidation input tokens) were reported as cache hits, so the actual charge should be lower than the tracker.
-- **DeepSeek balance:** ¥5.33 at 22:35 EST before the run, and ¥5.27 at 22:42 EST right after it. Billing lags; see `results/balance.txt` for the later readings.
+Listed prices: deepseek-flash peak $0.30 / $1.20 per million input (uncached) / output; off-peak half of that; cache hits $0.006 peak / $0.003 off-peak. FX used below: 7.28 CNY/USD.
+
+| run | window (EST) | uncached tracker | with cache hits | notes |
+|---|---|---|---|---|
+| Memory probe | 22:39 | $0.0023 (peak) | slightly less | one `dream('idle')` to inspect injection, before the table |
+| `run-main` (A, B) | 22:39–22:42 | $0.0679 (peak) | $0.0509 | 3 dreams + 36 agent calls |
+| Accidental import | 23:00–23:01 | $0.0058 (off-peak) | not itemized | importing `run.mjs` started a default A/B run; killed after 1 dream + 4 calls. Not in the table. Guard added so that cannot happen again. |
+| `run-cd` (C, D) | 23:01–23:04 | $0.0332 (off-peak) | $0.0223 | no new dreams; memory reused from `run-main` |
+
+New spend for the C/D follow-up, including the accidental import: $0.039 uncached off-peak, about ¥0.28, or about $0.028 / ¥0.20 with cache. That is under the ¥0.4 cap. Combined with the first session, the trackers are well under ¥2.
+
+DeepSeek balance (billing lags; later readings include earlier 1.3.4 cost-run charges as well as this lab):
+
+```
+2026-12-06 22:35 EST  5.33  (before memory probe and run-main)
+2026-12-06 22:42 EST  5.27
+2026-12-06 22:43 EST  5.13
+2026-12-06 22:44 EST  5.00
+2026-12-06 22:48 EST  4.99  (before C/D)
+2026-12-06 23:04 EST  4.95  (right after C/D)
+2026-12-06 23:05 EST  4.89
+```
+
+See `results/balance.txt`.
 
 ## Limits (read before citing)
 
 - One small synthetic repo, 6 tasks, 3 repeats, one model. The rules and tasks were written by the experimenter, so read the result as "it carried these stated rules forward", not as a general productivity number.
 - Single-shot agent with the whole repo in the prompt. A real agent loop that reads files, runs tests and sees errors might catch some of these mistakes by itself, or make different ones.
-- Arm A had no rules file. A hand-written AGENTS.md listing the same rules was not tested and would likely close much of the gap.
-- The earlier sessions are scripted user turns, not live sessions.
-- C1 here is low-impact (`npm test` instead of `pnpm test`). The higher-impact misses are a hand edit to a generated file that would be overwritten (A 3/18, B 0/18) and a missing CHANGELOG line (A 6/15, B 0/15 on user-facing tasks).
+- Arms C and D were run in a later session than A and B (same protocol, different DeepSeek price window). Temperature 0.7, so the runs are not deterministic.
+- C1 here is low-impact (`npm test` instead of `pnpm test`). The higher-impact misses that went away once any form of the rules was in the prompt are a hand edit to a generated file that would stick (A 3/18, B/C/D 0/18) and a missing CHANGELOG line on user-facing tasks (A 6/15, B/C/D 0/15).
+- A hand-written AGENTS.md with the same rules already covers this case. What Somnia is for, on this evidence, is carrying rules that were only said in conversation and never written down.

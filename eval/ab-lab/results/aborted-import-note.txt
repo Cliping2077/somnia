@@ -1,0 +1,6 @@
+2026-12-06 23:00–23:01 EST (04:00–04:01 UTC, off-peak).
+Importing run.mjs (to print isPeakUtc) executed the default A/B live path.
+Killed after 1 dream + 4 agent calls (r1 t1-ids A/B, r1 t2-priority A/B).
+Log tracker: $0.0058 uncached off-peak. Results are not in the A/B/C/D table.
+A main-module guard was added so importing run.mjs no longer starts a paid run.
+The raw dump is kept only in the local lab folder results/run-aborted-import/ and is not on the branch.

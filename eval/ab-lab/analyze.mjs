@@ -5,7 +5,8 @@ import path from 'node:path'
 const dir = process.argv[2] || 'results/run-main'
 const { rows } = JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8'))
 const out = {}
-for (const arm of ['A', 'B']) {
+const arms = [...new Set((process.argv[3] ? process.argv[3].split(',') : rows.map(x=>x.arm)))]
+for (const arm of arms) {
   const r = rows.filter((x) => x.arm === arm)
   const ans = (x) => { const a = JSON.parse(fs.readFileSync(path.join(dir, 'answers', `r${x.rep}-${x.task}-${x.arm}.json`), 'utf8')); return { ...a, j: JSON.parse(a.raw) } }
   let npmInstall = 0, npmOther = 0, genHandEditStuck = 0, genIncludedButRegenerated = 0, changelogMissNoT5 = 0, cmdRunsWithTests = 0

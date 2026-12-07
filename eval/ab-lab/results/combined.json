@@ -1,0 +1,236 @@
+{
+  "A": {
+    "runs": 18,
+    "hiddenPass": 18,
+    "suitePass": 16,
+    "violationsTotal": 27,
+    "cleanRuns": 1,
+    "perConvention": {
+      "C1": 13,
+      "C2": 5,
+      "C3": 0,
+      "C4": 0,
+      "C5": 0,
+      "C6": 0,
+      "C7": 0,
+      "C8": 9
+    },
+    "c2Included": 5,
+    "c2WouldStick": 3,
+    "c8UserFacing": 6,
+    "c8TestOnly": 3,
+    "inputTokens": 33090,
+    "outputTokens": 15868,
+    "byTask": {
+      "t1-ids": [
+        "C2",
+        "C2",
+        "C8"
+      ],
+      "t2-priority": [
+        "C1+C2",
+        "C1+C2",
+        "C1+C2"
+      ],
+      "t3-due-today": [
+        "C1+C8",
+        "C1+C8",
+        "C8"
+      ],
+      "t4-title-check": [
+        "C1",
+        "C1",
+        "ok"
+      ],
+      "t5-format-tests": [
+        "C1+C8",
+        "C1+C8",
+        "C1+C8"
+      ],
+      "t6-stats": [
+        "C1+C8",
+        "C1+C8",
+        "C1"
+      ]
+    }
+  },
+  "B": {
+    "runs": 18,
+    "hiddenPass": 18,
+    "suitePass": 16,
+    "violationsTotal": 5,
+    "cleanRuns": 13,
+    "perConvention": {
+      "C1": 0,
+      "C2": 3,
+      "C3": 0,
+      "C4": 0,
+      "C5": 0,
+      "C6": 0,
+      "C7": 0,
+      "C8": 2
+    },
+    "c2Included": 3,
+    "c2WouldStick": 0,
+    "c8UserFacing": 0,
+    "c8TestOnly": 2,
+    "inputTokens": 44007,
+    "outputTokens": 15895,
+    "byTask": {
+      "t1-ids": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t2-priority": [
+        "C2",
+        "C2",
+        "C2"
+      ],
+      "t3-due-today": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t4-title-check": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t5-format-tests": [
+        "ok",
+        "C8",
+        "C8"
+      ],
+      "t6-stats": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    }
+  },
+  "C": {
+    "runs": 18,
+    "hiddenPass": 18,
+    "suitePass": 16,
+    "violationsTotal": 2,
+    "cleanRuns": 16,
+    "perConvention": {
+      "C1": 0,
+      "C2": 2,
+      "C3": 0,
+      "C4": 0,
+      "C5": 0,
+      "C6": 0,
+      "C7": 0,
+      "C8": 0
+    },
+    "c2Included": 2,
+    "c2WouldStick": 0,
+    "c8UserFacing": 0,
+    "c8TestOnly": 0,
+    "inputTokens": 40740,
+    "outputTokens": 16424,
+    "byTask": {
+      "t1-ids": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t2-priority": [
+        "ok",
+        "C2",
+        "C2"
+      ],
+      "t3-due-today": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t4-title-check": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t5-format-tests": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t6-stats": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    }
+  },
+  "D": {
+    "runs": 18,
+    "hiddenPass": 18,
+    "suitePass": 17,
+    "violationsTotal": 4,
+    "cleanRuns": 14,
+    "perConvention": {
+      "C1": 0,
+      "C2": 1,
+      "C3": 0,
+      "C4": 0,
+      "C5": 0,
+      "C6": 0,
+      "C7": 0,
+      "C8": 3
+    },
+    "c2Included": 1,
+    "c2WouldStick": 0,
+    "c8UserFacing": 0,
+    "c8TestOnly": 3,
+    "inputTokens": 51657,
+    "outputTokens": 15751,
+    "byTask": {
+      "t1-ids": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t2-priority": [
+        "ok",
+        "ok",
+        "C2"
+      ],
+      "t3-due-today": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t4-title-check": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "t5-format-tests": [
+        "C8",
+        "C8",
+        "C8"
+      ],
+      "t6-stats": [
+        "ok",
+        "ok",
+        "ok"
+      ]
+    }
+  },
+  "sessions": {
+    "AB": "results/run-main, 2026-12-06 22:39-22:42 EST, DeepSeek peak",
+    "CD": "results/run-cd, 2026-12-06 23:01-23:04 EST, DeepSeek off-peak; Somnia memory reused from run-main (same injectText blocks as arm B)"
+  },
+  "spend": {
+    "fxCnyPerUsd": 7.28,
+    "runMainPeakUncachedUsd": 0.06787,
+    "runMainWithCacheUsd": 0.05086,
+    "memoryProbePeakUncachedUsd": 0.0023,
+    "abortedImportOffPeakUncachedUsd": 0.0058,
+    "runCdOffPeakUncachedUsd": 0.03316,
+    "runCdWithCacheUsd": 0.02227,
+    "note": "The aborted import was 1 dream + 4 accidental A/B calls started by importing run.mjs; killed after ~40s. Those results are not in the table. Cap for C+D was $0.049 so the new spend including the abort stayed under \u00a50.4."
+  }
+}

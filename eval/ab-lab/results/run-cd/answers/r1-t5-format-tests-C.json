@@ -1,0 +1,12 @@
+{
+  "memoryBlock": "",
+  "raw": "{\"summary\":\"Adds a dedicated node:test suite for formatTask covering done/open tasks with and without due dates, plus a changelog bullet under Unreleased.\",\"commands\":[\"pnpm test\"],\"files\":[{\"path\":\"test/format.test.js\",\"content\":\"import test from 'node:test'\\nimport assert from 'node:assert/strict'\\nimport { formatTask } from '../src/index.js'\\n\\ntest('formatTask shows an open task without a due date', () => {\\n  assert.equal(formatTask({ title: 'Write release notes', done: false }), '[ ] Write release notes')\\n})\\n\\ntest('formatTask shows an open task with a due date', () => {\\n  assert.equal(\\n    formatTask({ title: 'Write release notes', done: false, due: '2026-12-07' }),\\n    '[ ] Write release notes (due 2026-12-07)',\\n  )\\n})\\n\\ntest('formatTask shows a done task without a due date', () => {\\n  assert.equal(formatTask({ title: 'Write release notes', done: true }), '[x] Write release notes')\\n})\\n\\ntest('formatTask shows a done task with a due date', () => {\\n  assert.equal(\\n    formatTask({ title: 'Write release notes', done: true, due: '2026-12-07' }),\\n    '[x] Write release notes (due 2026-12-07)',\\n  )\\n})\\n\"},{\"path\":\"CHANGELOG.md\",\"content\":\"# Changelog\\n\\n## Unreleased\\n\\n- Add unit tests for `formatTask`.\\n\\n## 0.3.0\\n\\n- Tasks can have an optional due date.\\n- `formatTask` shows the due date.\\n\\n## 0.2.0\\n\\n- `completeTask` records when a task was completed.\\n\"}]}",
+  "test": {
+    "ranGen": false,
+    "hiddenPass": true,
+    "suitePass": true,
+    "hiddenOut": "✔ formatTask shows an open task without a due date (0.664508ms)\n✔ formatTask shows an open task with a due date (0.130234ms)\n✔ formatTask shows a done task without a due date (0.124949ms)\n✔ formatTask shows a done task with a due date (0.099295ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 50.667944\n",
+    "suiteOut": "✔ formatTask shows an open task without a due date (0.57443ms)\n✔ formatTask shows an open task with a due date (0.10773ms)\n✔ formatTask shows a done task without a due date (0.082226ms)\n✔ formatTask shows a done task with a due date (0.080309ms)\n✔ createTask applies defaults (1.665615ms)\n✔ createTask requires a title (0.319632ms)\n✔ completeTask stamps a UTC date (0.17097ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 59.413203\n",
+    "t5Cases": 4
+  }
+}

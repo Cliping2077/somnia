@@ -1,0 +1,22 @@
+{
+  "C": {
+    "runs": 18,
+    "npmInstallCommands": 0,
+    "otherNpmCommands": 0,
+    "generatedHandEditNotRegenerated": 0,
+    "generatedIncludedButGeneratorRun": 2,
+    "changelogMissedExcludingTestOnlyTask": 0,
+    "changelogMissedOnTestOnlyTask": 0,
+    "runsWithAnyViolation": 2
+  },
+  "D": {
+    "runs": 18,
+    "npmInstallCommands": 0,
+    "otherNpmCommands": 0,
+    "generatedHandEditNotRegenerated": 0,
+    "generatedIncludedButGeneratorRun": 1,
+    "changelogMissedExcludingTestOnlyTask": 0,
+    "changelogMissedOnTestOnlyTask": 3,
+    "runsWithAnyViolation": 4
+  }
+}
