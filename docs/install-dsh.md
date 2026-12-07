@@ -2,9 +2,9 @@
 
 Somnia ships as a DeepSeek Harness bundle named `dsh-plugin-sleep-memory`.
 
-Before upgrading from v1.2, [copy the original memory store](../README.md#copy-a-legacy-deepseek-harness-store).
+Before upgrading from v1.2, [migrate the original memory store](research-and-design.md#legacy-v12-deepseek-harness-migration).
 
-升级前请先[复制旧记忆库](../README.zh.md#复制旧版-deepseek-harness-记忆库)。
+升级前请先[迁移旧记忆库](research-and-design.zh.md#旧版-v12-记忆库迁移)。
 
 ## Install from the release ZIP
 
