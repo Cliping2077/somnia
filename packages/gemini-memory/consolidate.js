@@ -657,12 +657,12 @@ export function rehearseConsolidation(beforeEntries, candidateEntries, opResults
 }
 
 /** Operations applied from one consolidation reply; extra ops are ignored. Matches the limit in OPS_SYSTEM. */
-export const MAX_OPS_PER_DREAM = 40
+export const MAX_OPS_PER_DREAM = 20
 
 export const OPS_SYSTEM = [
   'You perform sleep-time memory consolidation: turn conversation excerpts into durable, query-ready memory by applying operations. Never rewrite the store.',
   'Input JSON: "today"; "existing" memories (id, section, text, scope, cues; status, pinned and validTo appear only when not default; a large store lists only the memories related to these excerpts and the most recent ones, the rest stay unchanged); "episodes" (id, text, optional t, replayed, host). An episode without "t" has the time of the one before it, and a leading "date · " stamp is shown only when it changes, so later episodes inherit it.',
-  'Output only {"ops":[...]} with at most 40 ops:',
+  'Output only {"ops":[...]} with at most 20 ops:',
   '  {"op":"add","section":"identity|preferences|feedback|projects|procedures|plans|lessons|notes","text":"...","scope":{"object":"what it applies to","situation":"when/where","excludes":"optional"},"cues":["alias","category","resolved date"],"episodes":["episode id"],"quote":"verbatim substring of a cited episode","confidence":0.8,"subject":"entity_attribute"}',
   '  {"op":"update","id":"existing id","text":"...","scope":{...},"cues":["..."],"quote":"...","episodes":["..."]}',
   '  {"op":"delete","id":"existing id","reason":"...","quote":"...","episodes":["..."]}',
@@ -752,7 +752,7 @@ export function selectExisting(entries, episodes, budget = EXISTING_PROMPT_BUDGE
 }
 
 // Episodes per consolidation request (kept in step with EPISODE_SALIENT_MAX in somnia.js).
-export const PROMPT_EPISODE_MAX = 120
+export const PROMPT_EPISODE_MAX = 60
 const STAMP = /^([^·\n]{1,56})·\s*/
 const minuteOf = (value, fallback) => new Date(Number(value) || fallback).toISOString().slice(0, 16) + 'Z'
 // Short stand-ins for long ids (UUIDs) inside one request. Ids that are already short are sent as they are.

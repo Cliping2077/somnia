@@ -91,7 +91,7 @@ test('model ops are capped per consolidation', () => {
   const ops = episodes.map((episode, i) => ({ op: 'add', section: 'notes', text: `Build server ${i} uses port ${8000 + i}`,
     scope: { object: `build server ${i}`, situation: 'ci' }, quote: episode.text, episodes: [episode.id], confidence: 0.9 }))
   const result = applyOps(ops, { entries: [] }, now, episodes)
-  assert.equal(MAX_OPS_PER_DREAM, 40)
+  assert.equal(MAX_OPS_PER_DREAM, 20)
   assert.equal(result.results.length, MAX_OPS_PER_DREAM)
   assert.match(OPS_SYSTEM, new RegExp(`at most ${MAX_OPS_PER_DREAM} ops`))
 })

@@ -69,14 +69,14 @@ import { listEntryFiles, readFileEntries, readIndex, slugOf, writeFileMemory } f
 export const SECTIONS = ['identity', 'preferences', 'feedback', 'projects', 'procedures', 'plans', 'lessons', 'hypotheses', 'notes']
 export const EPISODE_TTL_MS = 30 * 86400000
 export const EPISODE_MAX = 5000
-export const EPISODE_SALIENT_MAX = 120
+export const EPISODE_SALIENT_MAX = 60
 export const MEMORY_MAX = 40
 export const SNAPSHOT_KEEP = 20
 export const INJECT_LIMIT = 20
 export const INJECT_MAX_CHARS = 2400
 export const REPLAY_OLD_MAX = 8
-/** Upper bound on new excerpt characters sent in one consolidation request (about 8k tokens). */
-export const EPISODE_PROMPT_CHARS = 30_000
+/** Upper bound on new excerpt characters sent in one consolidation request (about 5k tokens). */
+export const EPISODE_PROMPT_CHARS = 18_000
 /**
  * Idle batching: an idle consolidation with only a few new excerpts waits for more, so the fixed part of a
  * request (instructions and existing memories) is shared by more excerpts. Explicit "remember"/correction

@@ -456,7 +456,7 @@ async function deepseekCompletion(key, { system, user, maxTokens, signal }) {
 
 async function main() {
   const { values } = parseArgs({ options: { run: { type: 'boolean' }, heldout: { type: 'boolean' }, ablate: { type: 'boolean' },
-    'max-usd': { type: 'string' }, details: { type: 'boolean' }, judge: { type: 'boolean' }, arms: { type: 'string' }, case: { type: 'string' },
+    'max-usd': { type: 'string' }, 'stop-usd': { type: 'string' }, details: { type: 'boolean' }, judge: { type: 'boolean' }, arms: { type: 'string' }, case: { type: 'string' },
     'context-bytes': { type: 'string' }, 'context-passages': { type: 'string' }, 'wide-bytes': { type: 'string' } } })
   const positive = (name) => {
     if (values[name] === undefined) return undefined
@@ -492,7 +492,10 @@ async function main() {
   if (!Number.isFinite(maxUsd) || maxUsd < plan.conservativeUsd) {
     throw new Error('Supply an explicit --max-usd at least as large as the offline conservative estimate.')
   }
-  const complete = budgetedCompletion((request) => deepseekCompletion(key, request), maxUsd)
+  // Optional tighter stop on the reported-usage tracker (peak-price estimate), checked after every response.
+  const stopUsd = values['stop-usd'] === undefined ? Infinity : Number(values['stop-usd'])
+  if (!(stopUsd > 0)) throw new Error('--stop-usd must be a positive number.')
+  const complete = budgetedCompletion((request) => deepseekCompletion(key, request), Math.min(maxUsd, stopUsd))
   const details = values.details ? [] : null
   const results = await evaluate(cases, complete, details, options)
   const scoring = values.judge
