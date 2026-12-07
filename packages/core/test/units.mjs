@@ -10,6 +10,7 @@ import {
   salienceOf,
   sampleEvenly,
 } from '../src/somnia.js'
+import { scopeLine } from '../src/consolidate.js'
 
 // redaction
 assert.ok(!redactSecrets('token sk-abcdefgh12345678').includes('abcdefgh'))
@@ -156,6 +157,29 @@ embedSomnia.capture('a', 'egress via gateway')
 const semantic = embedSomnia.retrieve('outbound path', 5)
 assert.ok(semantic.episodes.some((episode) => episode.text.includes('egress')), 'embedding must surface a semantic-only match')
 fs.rmSync(embedDir, { recursive: true, force: true })
+
+// scope label follows the memory's language
+assert.equal(scopeLine({ object: 'package manager', situation: 'installing or running scripts' }, 'This project uses pnpm.'),
+  ' (applies to package manager; installing or running scripts)')
+assert.equal(scopeLine({ object: 'package manager', situation: 'installing', excludes: 'docs site' }, 'Use pnpm.'),
+  ' (applies to package manager; installing; excludes docs site)')
+assert.equal(scopeLine({ object: 'DSH 桌面端', situation: '' }, '窗口几何需要持久化'), '（适用于 DSH 桌面端）')
+assert.equal(scopeLine({ object: '构建', situation: '发布前', excludes: '文档' }, 'x'), '（适用于 构建；发布前；不含 文档）')
+assert.equal(scopeLine({ object: 'release', situation: '' }, '发布前先跑检查清单'), '（适用于 release）', 'CJK in the memory text selects Chinese')
+assert.equal(scopeLine({ object: '安装包', situation: '' }, 'Use the installer'), '（适用于 安装包）', 'CJK in the scope selects Chinese')
+assert.equal(scopeLine(undefined, 'x'), '')
+assert.equal(scopeLine({ object: '', situation: 'x' }, 'x'), '')
+{
+  const langDir = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-lang-'))
+  const langSomnia = createSomnia({ dir: langDir })
+  await langSomnia.action({ action: 'save', kind: 'preference', text: 'This project uses pnpm. Never run npm or npx.', scope: { object: 'package manager', situation: 'installing' } })
+  await langSomnia.action({ action: 'save', kind: 'preference', text: '这个项目用 pnpm，不用 npm。', scope: { object: '包管理器', situation: '安装依赖' } })
+  const injected = langSomnia.injectText('install dependencies 安装依赖')
+  assert.ok(injected.includes('This project uses pnpm. Never run npm or npx. (applies to package manager; installing)'), injected)
+  assert.ok(injected.includes('这个项目用 pnpm，不用 npm。（适用于 包管理器；安装依赖）'), injected)
+  assert.ok(!/适用于 package manager/.test(injected), 'an English memory must not get a Chinese label')
+  fs.rmSync(langDir, { recursive: true, force: true })
+}
 
 console.log('units ok')
 fs.rmSync(dir, { recursive: true, force: true })

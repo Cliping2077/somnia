@@ -122,12 +122,19 @@ export function normalizeScope(raw) {
   }
 }
 
-export function scopeLine(scope) {
+const CJK = /[\u3400-\u9fff\uf900-\ufaff]/
+
+/**
+ * The scope label that follows an injected memory. It is written in the memory's own language: Chinese when the
+ * scope or the memory text contains CJK characters, English otherwise. `text` is the memory text (optional).
+ */
+export function scopeLine(scope, text = '') {
   if (!scope || !scope.object) return ''
-  const parts = ['适用于 ' + scope.object]
+  const chinese = CJK.test([scope.object, scope.situation, scope.excludes, text].filter((v) => typeof v === 'string').join(' '))
+  const parts = [(chinese ? '适用于 ' : 'applies to ') + scope.object]
   if (scope.situation) parts.push(scope.situation)
-  if (scope.excludes) parts.push('不含 ' + scope.excludes)
-  return '（' + parts.join('；') + '）'
+  if (scope.excludes) parts.push((chinese ? '不含 ' : 'excludes ') + scope.excludes)
+  return chinese ? '（' + parts.join('；') + '）' : ' (' + parts.join('; ') + ')'
 }
 
 function sameScope(existing, incoming) {
