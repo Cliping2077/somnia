@@ -14,7 +14,7 @@ npx github:Cliping2077/somnia install
 
 Works with **Claude Code · Codex · Gemini CLI · Cursor · Windsurf · DeepSeek Harness** and any MCP client. Needs Node.js 22+. By default Somnia calls no model and sends nothing anywhere (DeepSeek Harness uses the model you picked there). The installer lists every file it would change and asks first. In Claude Code and Codex, add `--hooks` for the automatic behavior in the demo below (see [Quick Start](#quick-start)).
 
-[简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
+[简体中文](README.zh.md) · **[✦ Interactive 3D Dream Galaxy](https://cliping2077.github.io/somnia/#en)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia) · [![Somnia on Glama](https://glama.ai/mcp/servers/Cliping2077/somnia/badges/score.svg)](https://glama.ai/mcp/servers/Cliping2077/somnia)
 
 <img src="docs/media/demo.gif" alt="Demo in three steps. 1: in session 1 the user types 'Always use pnpm in this project, never npm'. 2: the Dream Journal consolidates it into the memory 'This project uses pnpm. Never run npm or npx.' with the user's sentence as its source quote. 3: in a later session Somnia's hook adds that memory to the agent's context and the agent runs pnpm install." width="760" />
 

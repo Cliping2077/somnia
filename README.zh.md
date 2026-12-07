@@ -14,7 +14,7 @@ npx github:Cliping2077/somnia install
 
 支持 **Claude Code · Codex · Gemini CLI · Cursor · Windsurf · DeepSeek Harness**，以及任何 MCP 客户端。需要 Node.js 22+。默认情况下 Somnia 不调用任何模型，也不会把数据发到任何地方（DeepSeek Harness 用的是你在那里选的模型）。安装器会先列出将要改动的文件，确认后才动手。在 Claude Code 和 Codex 里，加上 `--hooks` 才有下面演示里的自动效果（见[一键安装](#一键安装)）。
 
-[English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia)
+[English](README.md) · **[✦ 漫游 3D 梦境星系交互页](https://cliping2077.github.io/somnia/#zh)** · [npm](https://www.npmjs.com/package/@cliping2077/somnia) · [![Somnia on Glama](https://glama.ai/mcp/servers/Cliping2077/somnia/badges/score.svg)](https://glama.ai/mcp/servers/Cliping2077/somnia)
 
 <img src="docs/media/demo.gif" alt="三步演示。第 1 步：在第一次会话里用户输入“Always use pnpm in this project, never npm”。第 2 步：梦境手账把它整理成记忆“This project uses pnpm. Never run npm or npx.”，并保留用户那句话作为原文出处。第 3 步：之后的会话里，Somnia 的钩子把这条记忆放进助手的上下文，助手运行 pnpm install。" width="760" />
 
