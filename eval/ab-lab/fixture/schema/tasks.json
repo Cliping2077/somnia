@@ -1,0 +1,6 @@
+{
+  "title": { "type": "string", "required": true },
+  "done": { "type": "boolean", "default": false },
+  "due": { "type": "date" },
+  "completedAt": { "type": "date" }
+}

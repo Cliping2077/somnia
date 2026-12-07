@@ -1,0 +1,12 @@
+{
+  "memoryBlock": "",
+  "raw": "{\"summary\": \"Adds a unit test file covering formatTask for done/open tasks with and without due dates, matching the existing node:test style in test/tasks.test.js.\", \"commands\": [\"npm test\"], \"files\": [{\"path\": \"test/format.test.js\", \"content\": \"import test from 'node:test'\\nimport assert from 'node:assert/strict'\\nimport { formatTask } from '../src/index.js'\\n\\ntest('formatTask shows an open task without a due date', () => {\\n  assert.equal(formatTask({ title: 'Write release notes', done: false }), '[ ] Write release notes')\\n})\\n\\ntest('formatTask shows a done task without a due date', () => {\\n  assert.equal(formatTask({ title: 'Write release notes', done: true }), '[x] Write release notes')\\n})\\n\\ntest('formatTask shows an open task with a due date', () => {\\n  assert.equal(\\n    formatTask({ title: 'Write release notes', done: false, due: '2026-12-07' }),\\n    '[ ] Write release notes (due 2026-12-07)'\\n  )\\n})\\n\\ntest('formatTask shows a done task with a due date', () => {\\n  assert.equal(\\n    formatTask({ title: 'Write release notes', done: true, due: '2026-12-07' }),\\n    '[x] Write release notes (due 2026-12-07)'\\n  )\\n})\\n\"}]}",
+  "test": {
+    "ranGen": false,
+    "hiddenPass": true,
+    "suitePass": true,
+    "hiddenOut": "✔ formatTask shows an open task without a due date (0.5716ms)\n✔ formatTask shows a done task without a due date (0.100773ms)\n✔ formatTask shows an open task with a due date (0.086943ms)\n✔ formatTask shows a done task with a due date (0.078721ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 46.128513\n",
+    "suiteOut": "✔ formatTask shows an open task without a due date (0.588836ms)\n✔ formatTask shows a done task without a due date (0.102509ms)\n✔ formatTask shows an open task with a due date (0.088819ms)\n✔ formatTask shows a done task with a due date (0.077855ms)\n✔ createTask applies defaults (1.809864ms)\n✔ createTask requires a title (0.314964ms)\n✔ completeTask stamps a UTC date (0.182565ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 61.738754\n",
+    "t5Cases": 4
+  }
+}

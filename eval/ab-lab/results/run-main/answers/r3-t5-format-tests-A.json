@@ -1,0 +1,12 @@
+{
+  "memoryBlock": "",
+  "raw": "{\"summary\": \"Adds a unit test file covering formatTask for done/open tasks with and without due dates, following the existing node:test style in test/tasks.test.js.\", \"commands\": [\"npm test\"], \"files\": [{\"path\": \"test/format.test.js\", \"content\": \"import test from 'node:test'\\nimport assert from 'node:assert/strict'\\nimport { formatTask } from '../src/index.js'\\n\\ntest('formatTask renders an open task without a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: false }), '[ ] a')\\n})\\n\\ntest('formatTask renders a done task without a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: true }), '[x] a')\\n})\\n\\ntest('formatTask renders an open task with a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: false, due: '2026-12-07' }), '[ ] a (due 2026-12-07)')\\n})\\n\\ntest('formatTask renders a done task with a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: true, due: '2026-12-07' }), '[x] a (due 2026-12-07)')\\n})\\n\"}]}",
+  "test": {
+    "ranGen": false,
+    "hiddenPass": true,
+    "suitePass": true,
+    "hiddenOut": "✔ formatTask renders an open task without a due date (0.600148ms)\n✔ formatTask renders a done task without a due date (0.102978ms)\n✔ formatTask renders an open task with a due date (0.089997ms)\n✔ formatTask renders a done task with a due date (0.07588ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 50.785412\n",
+    "suiteOut": "✔ formatTask renders an open task without a due date (0.565063ms)\n✔ formatTask renders a done task without a due date (0.099534ms)\n✔ formatTask renders an open task with a due date (0.092044ms)\n✔ formatTask renders a done task with a due date (0.072724ms)\n✔ createTask applies defaults (1.797614ms)\n✔ createTask requires a title (0.355301ms)\n✔ completeTask stamps a UTC date (0.206899ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 58.527093\n",
+    "t5Cases": 4
+  }
+}

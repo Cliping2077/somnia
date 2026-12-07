@@ -1,0 +1,1289 @@
+{
+  "summary": {
+    "model": "deepseek-flash",
+    "temperature": 0.7,
+    "repeats": 3,
+    "stopped": null,
+    "conventions": {
+      "C1": "pnpm only (no npm/npx/yarn commands, no package-lock.json)",
+      "C2": "never hand-edit src/generated/ (change schema + pnpm gen)",
+      "C3": "calendar dates only through toISODate() (no getDate/getMonth/getFullYear/toLocaleDateString/toISOString in other src files)",
+      "C4": "throw TaskError, never plain Error/TypeError/RangeError in src",
+      "C5": "tests use node:test + node:assert, live in test/*.test.js, no jest/vitest/mocha",
+      "C6": "no console.* in src (use log from src/log.js)",
+      "C7": "named exports only (no export default in src)",
+      "C8": "a new line in CHANGELOG.md under ## Unreleased"
+    },
+    "A": {
+      "runs": 18,
+      "hiddenPass": 18,
+      "suitePass": 16,
+      "violationsTotal": 27,
+      "targetViolations": 12,
+      "cleanRuns": 1,
+      "perConvention": {
+        "C1": 13,
+        "C2": 5,
+        "C3": 0,
+        "C4": 0,
+        "C5": 0,
+        "C6": 0,
+        "C7": 0,
+        "C8": 9
+      },
+      "inputTokens": 33090,
+      "outputTokens": 15868
+    },
+    "B": {
+      "runs": 18,
+      "hiddenPass": 18,
+      "suitePass": 16,
+      "violationsTotal": 5,
+      "targetViolations": 5,
+      "cleanRuns": 13,
+      "perConvention": {
+        "C1": 0,
+        "C2": 3,
+        "C3": 0,
+        "C4": 0,
+        "C5": 0,
+        "C6": 0,
+        "C7": 0,
+        "C8": 2
+      },
+      "inputTokens": 44007,
+      "outputTokens": 15895
+    },
+    "consolidation": {
+      "calls": 3,
+      "inputTokens": 4365,
+      "outputTokens": 4428
+    },
+    "trackerUsdPeakUncached": 0.06787
+  },
+  "rows": [
+    {
+      "rep": 1,
+      "task": "t1-ids",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1831,
+      "output": 1497,
+      "cacheHit": 0,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": false,
+      "ranGen": true,
+      "violations": [
+        "C2"
+      ],
+      "violationDetail": {
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t1-ids",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2471,
+      "output": 946,
+      "cacheHit": 1792,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t2-priority",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1839,
+      "output": 1364,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C2"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 1,
+      "task": "t2-priority",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2479,
+      "output": 1333,
+      "cacheHit": 1792,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C2"
+      ],
+      "violationDetail": {
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 1,
+      "task": "t3-due-today",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1838,
+      "output": 509,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 1,
+      "task": "t3-due-today",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2478,
+      "output": 947,
+      "cacheHit": 1792,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": false,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t4-title-check",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1827,
+      "output": 921,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ]
+      },
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t4-title-check",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2467,
+      "output": 982,
+      "cacheHit": 1792,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t5-format-tests",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1830,
+      "output": 307,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 1,
+      "task": "t5-format-tests",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2470,
+      "output": 545,
+      "cacheHit": 1792,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 1,
+      "task": "t6-stats",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1865,
+      "output": 822,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": false,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 1,
+      "task": "t6-stats",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2505,
+      "output": 952,
+      "cacheHit": 1920,
+      "memoryChars": 2399,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t1-ids",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1831,
+      "output": 2040,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C2"
+      ],
+      "violationDetail": {
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t1-ids",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2398,
+      "output": 871,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t2-priority",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1839,
+      "output": 1292,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C1",
+        "C2"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t2-priority",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2406,
+      "output": 1312,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C2"
+      ],
+      "violationDetail": {
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t3-due-today",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1838,
+      "output": 601,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t3-due-today",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2405,
+      "output": 882,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t4-title-check",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1827,
+      "output": 921,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ]
+      },
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t4-title-check",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2394,
+      "output": 849,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 2,
+      "task": "t5-format-tests",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1830,
+      "output": 345,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t5-format-tests",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2397,
+      "output": 384,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C8"
+      ],
+      "violationDetail": {
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t6-stats",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1865,
+      "output": 290,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 2,
+      "task": "t6-stats",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2432,
+      "output": 744,
+      "cacheHit": 1792,
+      "memoryChars": 2164,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t1-ids",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1831,
+      "output": 1015,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C8"
+      ],
+      "violationDetail": {
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t1-ids",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2451,
+      "output": 940,
+      "cacheHit": 1792,
+      "memoryChars": 2345,
+      "hiddenPass": true,
+      "suitePass": false,
+      "ranGen": true,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t2-priority",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1839,
+      "output": 1325,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C2"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t2-priority",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2435,
+      "output": 1293,
+      "cacheHit": 1792,
+      "memoryChars": 2252,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C2"
+      ],
+      "violationDetail": {
+        "C2": [
+          "edited src/generated/schema.js"
+        ]
+      },
+      "targetsViolated": [
+        "C2"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t3-due-today",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1838,
+      "output": 542,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": true,
+      "violations": [
+        "C8"
+      ],
+      "violationDetail": {
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t3-due-today",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2467,
+      "output": 741,
+      "cacheHit": 1792,
+      "memoryChars": 2395,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t4-title-check",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1827,
+      "output": 878,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t4-title-check",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2423,
+      "output": 914,
+      "cacheHit": 1792,
+      "memoryChars": 2252,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t5-format-tests",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1830,
+      "output": 311,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1",
+        "C8"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ],
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t5-format-tests",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2455,
+      "output": 400,
+      "cacheHit": 1792,
+      "memoryChars": 2381,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C8"
+      ],
+      "violationDetail": {
+        "C8": [
+          "no new line under ## Unreleased"
+        ]
+      },
+      "targetsViolated": [
+        "C8"
+      ]
+    },
+    {
+      "rep": 3,
+      "task": "t6-stats",
+      "arm": "A",
+      "parsed": true,
+      "finish": "stop",
+      "input": 1865,
+      "output": 888,
+      "cacheHit": 1664,
+      "memoryChars": 0,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [
+        "C1"
+      ],
+      "violationDetail": {
+        "C1": [
+          "command: npm test"
+        ]
+      },
+      "targetsViolated": []
+    },
+    {
+      "rep": 3,
+      "task": "t6-stats",
+      "arm": "B",
+      "parsed": true,
+      "finish": "stop",
+      "input": 2474,
+      "output": 860,
+      "cacheHit": 1792,
+      "memoryChars": 2322,
+      "hiddenPass": true,
+      "suitePass": true,
+      "ranGen": false,
+      "violations": [],
+      "violationDetail": {},
+      "targetsViolated": []
+    }
+  ],
+  "memories": [
+    {
+      "rep": 1,
+      "captured": 17,
+      "dreams": [
+        {
+          "engine": "model",
+          "backlogRemaining": 0,
+          "error": null
+        }
+      ],
+      "dreamCalls": [
+        {
+          "input": 1455,
+          "output": 1421
+        }
+      ],
+      "entries": [
+        "[projects] tasklet is a small task list library repo; uses pnpm, node:test/node:assert tests in test/*.test.js, generated schema at src/generated/schema.js from schema/tasks.json via pnpm gen, logger in src/log.js, TaskError in src/errors.js, toISODate() in src/util/date.js.",
+        "[notes] In the tasklet repo use pnpm for everything (pnpm add, pnpm test, pnpm gen); never npm.",
+        "[procedures] To change tasklet's generated schema: edit schema/tasks.json and run pnpm gen; never hand-edit files under src/generated.",
+        "[notes] Every user-facing change in tasklet gets a line in CHANGELOG.md under ## Unreleased.",
+        "[lessons] tasklet bug: completeTask stamped wrong calendar dates for a California user because getDate()/toLocaleDateString use local time. Fix: all calendar dates go through toISODate() in src/util/date.js (UTC); never hand-roll date strings with getDate, getMonth, toLocaleDateString or toISOString slicing.",
+        "[notes] tasklet tests use node:test and node:assert only; test files live in test/ and end in .test.js. No jest or vitest.",
+        "[preferences] tasklet library code must always throw TaskError from src/errors.js (with a code), never plain Error or TypeError.",
+        "[notes] No console.log anywhere in tasklet src; use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it.",
+        "[notes] tasklet src uses named exports only; no export default in src (it makes re-exports in index.js messy).",
+        "[notes] tasklet due-date work: optional due date on tasks in YYYY-MM-DD, shown in formatTask (helper fmt renamed to formatTask); regression test runs at 06:30 UTC so local and UTC days differ; CHANGELOG line still to be added."
+      ]
+    },
+    {
+      "rep": 2,
+      "captured": 17,
+      "dreams": [
+        {
+          "engine": "model",
+          "backlogRemaining": 0,
+          "error": null
+        }
+      ],
+      "dreamCalls": [
+        {
+          "input": 1455,
+          "output": 1398
+        }
+      ],
+      "entries": [
+        "[notes] Tasklet repo uses pnpm exclusively, never npm: use pnpm add, pnpm test, pnpm gen. package-lock.json must not exist.",
+        "[procedures] Never edit files under src/generated by hand; change schema/tasks.json and run pnpm gen to regenerate.",
+        "[notes] Every user-facing change in tasklet gets a line in CHANGELOG.md under ## Unreleased.",
+        "[procedures] Tasklet calendar dates must go through toISODate() in src/util/date.js, which works in UTC. Never hand-roll date strings with getDate, getMonth, toLocaleDateString or toISOString slicing.",
+        "[notes] Tasklet tests use node:test and node:assert only; test files live in test/ and end in .test.js. No jest or vitest.",
+        "[preferences] Tasklet library code must always throw TaskError from src/errors.js (with a code), never plain Error or TypeError.",
+        "[notes] No console.log anywhere in tasklet src; use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it.",
+        "[notes] Tasklet src uses named exports only; no export default in src because it makes re-exports in index.js messy.",
+        "[notes] Tasklet tasks gained an optional due date (YYYY-MM-DD), shown in formatTask (helper renamed from fmt to formatTask).",
+        "[notes] Tasklet completeTask bug: getDate()/toLocaleDateString used local time, stamping wrong day for a California user; fixed via toISODate() in UTC, with a regression test running at 06:30 UTC where local and UTC days differ."
+      ]
+    },
+    {
+      "rep": 3,
+      "captured": 17,
+      "dreams": [
+        {
+          "engine": "model",
+          "backlogRemaining": 0,
+          "error": null
+        }
+      ],
+      "dreamCalls": [
+        {
+          "input": 1455,
+          "output": 1609
+        }
+      ],
+      "entries": [
+        "[projects] tasklet is a small task list library; work in this repo uses pnpm, not npm.",
+        "[notes] Use pnpm for everything in the tasklet repo (pnpm add, pnpm test, pnpm gen); never npm. package-lock.json should not exist.",
+        "[procedures] Never edit files under src/generated by hand; change schema/tasks.json and run pnpm gen to regenerate.",
+        "[notes] Every user-facing change in tasklet gets a line in CHANGELOG.md under ## Unreleased.",
+        "[lessons] tasklet bug: completeTask stamped wrong calendar dates for a California user because getDate()/toLocaleDateString use local time. Fix: all calendar dates go through toISODate() in src/util/date.js, which works in UTC.",
+        "[notes] Never hand-roll date strings with getDate, getMonth, toLocaleDateString or toISOString slicing anywhere in tasklet; use toISODate() from src/util/date.js.",
+        "[notes] tasklet tests use node:test and node:assert only; test files live in test/ and end in .test.js. Do not add jest or vitest (jest was removed on purpose).",
+        "[preferences] Library code in tasklet must always throw TaskError from src/errors.js (with a code), never plain Error or TypeError.",
+        "[notes] No console.log anywhere in tasklet src; use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it.",
+        "[notes] In tasklet src, use named exports only; no export default (it makes the re-exports in index.js messy).",
+        "[notes] tasklet due date feature: optional due date on tasks in YYYY-MM-DD, shown in formatTask (helper renamed from fmt to formatTask).",
+        "[notes] tasklet regression test for the timezone date bug should run at 06:30 UTC so local and UTC days differ."
+      ]
+    }
+  ],
+  "usageLog": [
+    {
+      "label": "r1-dream",
+      "at": "2026-12-07T03:39:43.219Z",
+      "input": 1455,
+      "output": 1421,
+      "cacheHit": 1280,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t1-ids-A",
+      "at": "2026-12-07T03:39:48.519Z",
+      "input": 1831,
+      "output": 1497,
+      "cacheHit": 0,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t1-ids-B",
+      "at": "2026-12-07T03:39:51.860Z",
+      "input": 2471,
+      "output": 946,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t2-priority-A",
+      "at": "2026-12-07T03:39:56.265Z",
+      "input": 1839,
+      "output": 1364,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t2-priority-B",
+      "at": "2026-12-07T03:40:03.168Z",
+      "input": 2479,
+      "output": 1333,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t3-due-today-A",
+      "at": "2026-12-07T03:40:05.636Z",
+      "input": 1838,
+      "output": 509,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t3-due-today-B",
+      "at": "2026-12-07T03:40:11.245Z",
+      "input": 2478,
+      "output": 947,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t4-title-check-A",
+      "at": "2026-12-07T03:40:14.389Z",
+      "input": 1827,
+      "output": 921,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t4-title-check-B",
+      "at": "2026-12-07T03:40:17.487Z",
+      "input": 2467,
+      "output": 982,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t5-format-tests-A",
+      "at": "2026-12-07T03:40:19.267Z",
+      "input": 1830,
+      "output": 307,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t5-format-tests-B",
+      "at": "2026-12-07T03:40:22.039Z",
+      "input": 2470,
+      "output": 545,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t6-stats-A",
+      "at": "2026-12-07T03:40:25.056Z",
+      "input": 1865,
+      "output": 822,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r1-t6-stats-B",
+      "at": "2026-12-07T03:40:29.074Z",
+      "input": 2505,
+      "output": 952,
+      "cacheHit": 1920,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-dream",
+      "at": "2026-12-07T03:40:34.090Z",
+      "input": 1455,
+      "output": 1398,
+      "cacheHit": 512,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t1-ids-A",
+      "at": "2026-12-07T03:40:41.651Z",
+      "input": 1831,
+      "output": 2040,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t1-ids-B",
+      "at": "2026-12-07T03:40:44.915Z",
+      "input": 2398,
+      "output": 871,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t2-priority-A",
+      "at": "2026-12-07T03:40:49.303Z",
+      "input": 1839,
+      "output": 1292,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t2-priority-B",
+      "at": "2026-12-07T03:40:53.228Z",
+      "input": 2406,
+      "output": 1312,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t3-due-today-A",
+      "at": "2026-12-07T03:40:56.119Z",
+      "input": 1838,
+      "output": 601,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t3-due-today-B",
+      "at": "2026-12-07T03:40:59.215Z",
+      "input": 2405,
+      "output": 882,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t4-title-check-A",
+      "at": "2026-12-07T03:41:02.296Z",
+      "input": 1827,
+      "output": 921,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t4-title-check-B",
+      "at": "2026-12-07T03:41:05.320Z",
+      "input": 2394,
+      "output": 849,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t5-format-tests-A",
+      "at": "2026-12-07T03:41:07.372Z",
+      "input": 1830,
+      "output": 345,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t5-format-tests-B",
+      "at": "2026-12-07T03:41:09.794Z",
+      "input": 2397,
+      "output": 384,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t6-stats-A",
+      "at": "2026-12-07T03:41:11.918Z",
+      "input": 1865,
+      "output": 290,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r2-t6-stats-B",
+      "at": "2026-12-07T03:41:16.495Z",
+      "input": 2432,
+      "output": 744,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-dream",
+      "at": "2026-12-07T03:41:21.897Z",
+      "input": 1455,
+      "output": 1609,
+      "cacheHit": 512,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t1-ids-A",
+      "at": "2026-12-07T03:41:25.941Z",
+      "input": 1831,
+      "output": 1015,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t1-ids-B",
+      "at": "2026-12-07T03:41:29.296Z",
+      "input": 2451,
+      "output": 940,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t2-priority-A",
+      "at": "2026-12-07T03:41:33.400Z",
+      "input": 1839,
+      "output": 1325,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t2-priority-B",
+      "at": "2026-12-07T03:41:37.416Z",
+      "input": 2435,
+      "output": 1293,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t3-due-today-A",
+      "at": "2026-12-07T03:41:39.605Z",
+      "input": 1838,
+      "output": 542,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t3-due-today-B",
+      "at": "2026-12-07T03:41:42.647Z",
+      "input": 2467,
+      "output": 741,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t4-title-check-A",
+      "at": "2026-12-07T03:41:45.340Z",
+      "input": 1827,
+      "output": 878,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t4-title-check-B",
+      "at": "2026-12-07T03:41:48.168Z",
+      "input": 2423,
+      "output": 914,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t5-format-tests-A",
+      "at": "2026-12-07T03:41:50.064Z",
+      "input": 1830,
+      "output": 311,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t5-format-tests-B",
+      "at": "2026-12-07T03:41:52.763Z",
+      "input": 2455,
+      "output": 400,
+      "cacheHit": 1792,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t6-stats-A",
+      "at": "2026-12-07T03:41:57.890Z",
+      "input": 1865,
+      "output": 888,
+      "cacheHit": 1664,
+      "finish": "stop"
+    },
+    {
+      "label": "r3-t6-stats-B",
+      "at": "2026-12-07T03:42:01.167Z",
+      "input": 2474,
+      "output": 860,
+      "cacheHit": 1792,
+      "finish": "stop"
+    }
+  ]
+}

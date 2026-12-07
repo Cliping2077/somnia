@@ -1,0 +1,10 @@
+{
+  "state": "asleep",
+  "since": 1796614783237,
+  "lastDreamAt": 1796614777797,
+  "lastAttemptAt": 1796614777797,
+  "lastWashAt": 0,
+  "idleMinutes": 10,
+  "paused": false,
+  "hosts": {}
+}

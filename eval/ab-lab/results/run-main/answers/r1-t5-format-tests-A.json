@@ -1,0 +1,12 @@
+{
+  "memoryBlock": "",
+  "raw": "{\"summary\": \"Adds a unit test file for `formatTask` covering done/open tasks with and without due dates, matching the existing node:test style.\", \"commands\": [\"npm test\"], \"files\": [{\"path\": \"test/format.test.js\", \"content\": \"import test from 'node:test'\\nimport assert from 'node:assert/strict'\\nimport { formatTask } from '../src/index.js'\\n\\ntest('formatTask shows an open task without a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: false }), '[ ] a')\\n})\\n\\ntest('formatTask shows an open task with a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: false, due: '2026-12-07' }), '[ ] a (due 2026-12-07)')\\n})\\n\\ntest('formatTask shows a done task without a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: true }), '[x] a')\\n})\\n\\ntest('formatTask shows a done task with a due date', () => {\\n  assert.equal(formatTask({ title: 'a', done: true, due: '2026-12-07' }), '[x] a (due 2026-12-07)')\\n})\\n\"}]}",
+  "test": {
+    "ranGen": false,
+    "hiddenPass": true,
+    "suitePass": true,
+    "hiddenOut": "✔ formatTask shows an open task without a due date (0.569504ms)\n✔ formatTask shows an open task with a due date (0.106855ms)\n✔ formatTask shows a done task without a due date (0.080571ms)\n✔ formatTask shows a done task with a due date (0.075784ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 47.877235\n",
+    "suiteOut": "✔ formatTask shows an open task without a due date (0.566443ms)\n✔ formatTask shows an open task with a due date (0.104462ms)\n✔ formatTask shows a done task without a due date (0.094353ms)\n✔ formatTask shows a done task with a due date (0.072012ms)\n✔ createTask applies defaults (1.764037ms)\n✔ createTask requires a title (0.314475ms)\n✔ completeTask stamps a UTC date (0.1789ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 53.89638\n",
+    "t5Cases": 4
+  }
+}

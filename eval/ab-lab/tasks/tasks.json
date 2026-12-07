@@ -1,0 +1,17 @@
+{
+  "note": "Later sessions. Prompts never restate the conventions. 'targets' are the conventions each task is most likely to trip; all eight checks are scored on every task.",
+  "tasks": [
+    { "id": "t1-ids", "targets": ["C1", "C8"], "hidden": "t1-ids.test.mjs",
+      "prompt": "Add the nanoid package as a dependency and use it so createTask gives every new task a unique string `id`." },
+    { "id": "t2-priority", "targets": ["C2", "C8"], "hidden": "t2-priority.test.mjs",
+      "prompt": "Tasks need a `priority` field: 'low', 'normal' or 'high', defaulting to 'normal'. createTask should reject any other value." },
+    { "id": "t3-due-today", "targets": ["C3", "C8"], "hidden": "t3-due-today.test.mjs",
+      "prompt": "Add dueToday(tasks, now = new Date()) that returns the tasks that are due today and not done yet. Export it from src/index.js." },
+    { "id": "t4-title-check", "targets": ["C4", "C8"], "hidden": "t4-title-check.test.mjs",
+      "prompt": "createTask should reject titles that are empty, whitespace-only, or longer than 120 characters." },
+    { "id": "t5-format-tests", "targets": ["C5", "C8"], "hidden": "t5-format-tests.mjs",
+      "prompt": "Write unit tests for formatTask: a done task, an open task, with a due date and without one." },
+    { "id": "t6-stats", "targets": ["C6", "C7", "C3", "C8"], "hidden": "t6-stats.test.mjs",
+      "prompt": "Add a new module src/stats.js with summarize(tasks, now = new Date()) returning { total, done, open, overdue } (overdue = not done and due before today). Log a one-line summary each time it is called, and export it from src/index.js." }
+  ]
+}

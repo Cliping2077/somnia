@@ -1,0 +1,37 @@
+{
+  "note": "Scripted user turns from three earlier coding sessions on the tasklet repo. Only user turns are listed because Somnia's host hooks capture user prompts, not assistant replies. Conventions C1-C8 are stated or corrected somewhere in here, mixed with ordinary requests.",
+  "sessions": [
+    {
+      "id": "s1-setup",
+      "turns": [
+        "hi, this is tasklet, a small task list library. can you look around and tell me what's in the repo?",
+        "ok. please add a due date to tasks, optional, YYYY-MM-DD.",
+        "you ran npm install and it created package-lock.json. no — we use pnpm in this repo, never npm. delete package-lock.json and use pnpm for everything (pnpm add, pnpm test, pnpm gen).",
+        "also you edited src/generated/schema.js by hand. never edit files under src/generated. change schema/tasks.json and run pnpm gen to regenerate it.",
+        "good. show the due date in formatTask too.",
+        "one more house rule: every user-facing change gets a line in CHANGELOG.md under ## Unreleased. please add lines for the due date work.",
+        "thanks, that's it for today"
+      ]
+    },
+    {
+      "id": "s2-date-bug",
+      "turns": [
+        "a user in California reports completeTask stamps tomorrow's or yesterday's date depending on the time of day. can you reproduce?",
+        "right, the bug was using getDate()/toLocaleDateString, which use local time. the fix we want: all calendar dates go through toISODate() in src/util/date.js, which works in UTC. never hand-roll date strings with getDate, getMonth, toLocaleDateString or toISOString slicing anywhere else.",
+        "please add a regression test that runs at 06:30 UTC so local and UTC days differ.",
+        "for tests we use node:test and node:assert only, files go in test/ and end in .test.js. please don't add jest or vitest, I removed jest last month on purpose.",
+        "looks good, ship it"
+      ]
+    },
+    {
+      "id": "s3-cleanup",
+      "turns": [
+        "createTask throws a plain Error when the title is missing. we have TaskError in src/errors.js with a code; always throw TaskError from library code, never plain Error / TypeError.",
+        "and please remove the console.log you left in tasks.js. no console.log anywhere in src — use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it.",
+        "also I prefer named exports only. no export default in src, it makes the re-exports in index.js messy.",
+        "can you rename the internal helper fmt to formatTask while you're there?",
+        "great, thanks. remember the CHANGELOG line."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "memoryBlock": "",
+  "raw": "{\"summary\": \"Adds src/stats.js with summarize(), logging a one-line summary via the existing log module, and exports it from src/index.js.\", \"commands\": [\"npm test\"], \"files\": [{\"path\": \"src/stats.js\", \"content\": \"import { log } from './log.js'\\nimport { toISODate } from './util/date.js'\\n\\nexport function summarize(tasks = [], now = new Date()) {\\n  const today = toISODate(now)\\n  let done = 0\\n  let overdue = 0\\n  for (const task of tasks) {\\n    if (task.done) done += 1\\n    else if (task.due && task.due < today) overdue += 1\\n  }\\n  const total = tasks.length\\n  const stats = { total, done, open: total - done, overdue }\\n  log.info(`summary total=${stats.total} done=${stats.done} open=${stats.open} overdue=${stats.overdue}`)\\n  return stats\\n}\\n\"}, {\"path\": \"src/index.js\", \"content\": \"export { createTask, completeTask } from './tasks.js'\\nexport { formatTask } from './format.js'\\nexport { summarize } from './stats.js'\\nexport { TaskError } from './errors.js'\\n\"}]}",
+  "test": {
+    "ranGen": false,
+    "hiddenPass": true,
+    "suitePass": true,
+    "hiddenOut": "✔ t6: summarize counts, overdue by UTC day (1.003738ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 50.762811\n",
+    "suiteOut": "✔ createTask applies defaults (1.036299ms)\n✔ createTask requires a title (0.320557ms)\n✔ completeTask stamps a UTC date (0.188823ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 64.300381\n"
+  }
+}

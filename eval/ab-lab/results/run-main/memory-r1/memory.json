@@ -1,0 +1,392 @@
+{
+  "version": 4,
+  "updatedAt": 1796614783234,
+  "entries": [
+    {
+      "id": "5d974085-0617-4ae3-9ba3-0903a4639c87",
+      "section": "projects",
+      "text": "tasklet is a small task list library repo; uses pnpm, node:test/node:assert tests in test/*.test.js, generated schema at src/generated/schema.js from schema/tasks.json via pnpm gen, logger in src/log.js, TaskError in src/errors.js, toISODate() in src/util/date.js.",
+      "confidence": 0.9,
+      "status": "foreground",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_repo_overview",
+      "cues": [
+        "tasklet",
+        "pnpm",
+        "node:test",
+        "src/generated",
+        "schema/tasks.json",
+        "pnpm gen",
+        "TaskError",
+        "toISODate",
+        "src/log.js"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "working on tasklet code, tests or tooling"
+      },
+      "source": {
+        "episodes": [
+          "4d631e72-d36a-4ec9-b9ef-1df7e90f776c",
+          "e5bd2232-037e-4826-a889-71452359a0e9",
+          "7cd1867c-7058-43ba-be22-2b917af24da6",
+          "831bc74f-004e-4305-b543-797d9ad2da13",
+          "90f980b6-fcd5-466e-8318-32ee337db3fe",
+          "869f6f1b-9c58-48b1-9f5e-142d4bb6a852",
+          "f9135770-5764-4ed1-88aa-ac04b0484808"
+        ],
+        "quote": "this is tasklet, a small task list library",
+        "at": 1796614777795
+      },
+      "validFrom": 1796614777795,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777795,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "6a8b060d-3324-4807-aa17-8525cbb1e7a8",
+      "section": "notes",
+      "text": "In the tasklet repo use pnpm for everything (pnpm add, pnpm test, pnpm gen); never npm.",
+      "confidence": 0.95,
+      "status": "background",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_package_manager",
+      "cues": [
+        "pnpm",
+        "npm",
+        "package-lock.json"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "installing dependencies or running scripts"
+      },
+      "source": {
+        "episodes": [
+          "e5bd2232-037e-4826-a889-71452359a0e9"
+        ],
+        "quote": "we use pnpm in this repo, never npm",
+        "at": 1796614777795
+      },
+      "validFrom": 1796614777795,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777795,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "f1607789-1519-4448-9b7c-2b9412162725",
+      "section": "procedures",
+      "text": "To change tasklet's generated schema: edit schema/tasks.json and run pnpm gen; never hand-edit files under src/generated.",
+      "confidence": 0.95,
+      "status": "foreground",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_generated_files",
+      "cues": [
+        "src/generated",
+        "schema/tasks.json",
+        "pnpm gen",
+        "regenerate"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "changing schema or generated code"
+      },
+      "source": {
+        "episodes": [
+          "7cd1867c-7058-43ba-be22-2b917af24da6"
+        ],
+        "quote": "never edit files under src/generated. change schema/tasks.json and run pnpm gen to regenerate it",
+        "at": 1796614777795
+      },
+      "validFrom": 1796614777795,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777795,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "4b7d5f47-a99b-4584-ad8e-f658761b7d5c",
+      "section": "notes",
+      "text": "Every user-facing change in tasklet gets a line in CHANGELOG.md under ## Unreleased.",
+      "confidence": 0.95,
+      "status": "background",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_changelog_rule",
+      "cues": [
+        "CHANGELOG.md",
+        "Unreleased"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "making user-facing changes"
+      },
+      "source": {
+        "episodes": [
+          "7d3912f4-d5f5-42b5-aca2-aa0cabe6a427",
+          "f94ba279-f655-41a8-912c-34ef3ef48fa6"
+        ],
+        "quote": "every user-facing change gets a line in CHANGELOG.md under ## Unreleased",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "f05cc19c-f7fc-455d-82ca-ebe12d1eacca",
+      "section": "lessons",
+      "text": "tasklet bug: completeTask stamped wrong calendar dates for a California user because getDate()/toLocaleDateString use local time. Fix: all calendar dates go through toISODate() in src/util/date.js (UTC); never hand-roll date strings with getDate, getMonth, toLocaleDateString or toISOString slicing.",
+      "confidence": 0.95,
+      "status": "foreground",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_date_handling",
+      "cues": [
+        "toISODate",
+        "src/util/date.js",
+        "getDate",
+        "toLocaleDateString",
+        "toISOString",
+        "timezone bug",
+        "completeTask",
+        "works"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "formatting or computing calendar dates"
+      },
+      "source": {
+        "episodes": [
+          "8c161af1-56f9-49b9-a32d-833815d12d11",
+          "831bc74f-004e-4305-b543-797d9ad2da13"
+        ],
+        "quote": "all calendar dates go through toISODate() in src/util/date.js, which works in UTC",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "f79abd2c-65fd-454b-bf28-7c9b352a7b28",
+      "section": "notes",
+      "text": "tasklet tests use node:test and node:assert only; test files live in test/ and end in .test.js. No jest or vitest.",
+      "confidence": 0.95,
+      "status": "background",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_test_framework",
+      "cues": [
+        "node:test",
+        "node:assert",
+        "test/",
+        "*.test.js",
+        "jest",
+        "vitest"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "writing or running tests"
+      },
+      "source": {
+        "episodes": [
+          "90f980b6-fcd5-466e-8318-32ee337db3fe"
+        ],
+        "quote": "for tests we use node:test and node:assert only, files go in test/ and end in .test.js",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "0e31d7f4-3da9-4794-b64d-2a2d34c798f1",
+      "section": "preferences",
+      "text": "tasklet library code must always throw TaskError from src/errors.js (with a code), never plain Error or TypeError.",
+      "confidence": 0.95,
+      "status": "foreground",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_error_type",
+      "cues": [
+        "TaskError",
+        "src/errors.js",
+        "plain Error",
+        "TypeError"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "throwing errors in library code"
+      },
+      "source": {
+        "episodes": [
+          "869f6f1b-9c58-48b1-9f5e-142d4bb6a852"
+        ],
+        "quote": "always throw TaskError from library code, never plain Error / TypeError",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "5f26fd28-e066-4e98-ace8-c708fc616c49",
+      "section": "notes",
+      "text": "No console.log anywhere in tasklet src; use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it.",
+      "confidence": 0.95,
+      "status": "background",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_logging",
+      "cues": [
+        "console.log",
+        "src/log.js",
+        "log.info",
+        "log.warn",
+        "TASKLET_QUIET"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "logging in src code"
+      },
+      "source": {
+        "episodes": [
+          "f9135770-5764-4ed1-88aa-ac04b0484808"
+        ],
+        "quote": "no console.log anywhere in src — use the logger in src/log.js (log.info / log.warn) so TASKLET_QUIET can silence it",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "ffce5d51-6415-4e40-aa7b-cc7b040f6a5e",
+      "section": "notes",
+      "text": "tasklet src uses named exports only; no export default in src (it makes re-exports in index.js messy).",
+      "confidence": 0.9,
+      "status": "background",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_exports",
+      "cues": [
+        "named exports",
+        "export default",
+        "index.js"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "writing modules in src"
+      },
+      "source": {
+        "episodes": [
+          "db2c6406-bd54-4872-899b-b60aa9d71423"
+        ],
+        "quote": "I prefer named exports only. no export default in src",
+        "at": 1796614777796
+      },
+      "validFrom": 1796614777796,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777796,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    },
+    {
+      "id": "4fd96a5e-54e9-48f2-9ba2-7d8822f82a07",
+      "section": "notes",
+      "text": "tasklet due-date work: optional due date on tasks in YYYY-MM-DD, shown in formatTask (helper fmt renamed to formatTask); regression test runs at 06:30 UTC so local and UTC days differ; CHANGELOG line still to be added.",
+      "confidence": 0.85,
+      "status": "foreground",
+      "pinned": false,
+      "originHost": "claude",
+      "visibility": "host-only",
+      "subject": "tasklet_due_date_feature",
+      "cues": [
+        "due date",
+        "YYYY-MM-DD",
+        "formatTask",
+        "fmt",
+        "06:30 UTC",
+        "regression test",
+        "please"
+      ],
+      "scope": {
+        "object": "/srv/tasklet",
+        "situation": "reviewing the due date change"
+      },
+      "source": {
+        "episodes": [
+          "62d1993b-93a9-4286-836c-541ccb2a0667",
+          "ecfde0ed-89c1-4b5e-9834-39bdcaf4e59d",
+          "e76801b4-d9c1-46a9-9ae3-1d13a0213411",
+          "f383b798-6c1a-4ece-a9d5-c0f6d461428b",
+          "f94ba279-f655-41a8-912c-34ef3ef48fa6"
+        ],
+        "quote": "please add a due date to tasks, optional, YYYY-MM-DD",
+        "at": 1796614777795
+      },
+      "validFrom": 1796614777795,
+      "history": [],
+      "firstSeen": 1796614777797,
+      "reviewedAt": 1796614777797,
+      "lastConfirmedAt": 1796614777795,
+      "lastUsedAt": 0,
+      "uses": 0,
+      "workspaceScope": "507d123d7025740476f3bf80f194f1d6df6ddbf35fc87f73329907bd248ff49a"
+    }
+  ],
+  "dreamQueues": {
+    "2e36982d3b3ead3fa81402673973e7f2afdaa7bdc354210d29fd31e297765cc6": 17
+  }
+}
