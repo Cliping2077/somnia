@@ -112,7 +112,7 @@ test('Gemini statusline CLI entrypoint runs cleanly via child_process and --help
   const mainCli = fileURLToPath(new URL('../../bin/somnia.mjs', import.meta.url))
   const ver = spawnSync(process.execPath, [mainCli, '--version'], { encoding: 'utf8' })
   assert.equal(ver.status, 0)
-  assert.equal(ver.stdout.trim(), '1.3.4')
+  assert.equal(ver.stdout.trim(), '1.3.5')
 
   const help = spawnSync(process.execPath, [mainCli, '--help'], { encoding: 'utf8' })
   assert.equal(help.status, 0)

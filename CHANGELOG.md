@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## v1.3.5
+
+Somnia 1.3.5 fixes the label that follows an injected memory. It was always written in Chinese ("（适用于 …）"), even for English memories. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters.
+
+### English
+
+- Fix: the scope label that follows a memory in injected context, in the exported `memory.md`, and in synced `AGENTS.md`/`CLAUDE.md` blocks now follows the memory's language. A memory whose text or scope contains Chinese (CJK) characters keeps the Chinese label `（适用于 …；不含 …）`; any other memory gets ` (applies to …; excludes …)`. Stored memories are not changed.
+- Tests: unit tests for both labels and an injection test with one English and one Chinese memory.
+
+### 简体中文
+
+- 修复：注入上下文里、导出的 `memory.md` 里、以及同步到 `AGENTS.md`/`CLAUDE.md` 的内容里，跟在记忆后面的适用范围标签，以前一律是中文（“（适用于 …）”），现在跟随记忆本身的语言。记忆正文或适用范围里含有中文（CJK）字符时，仍然是中文标签 `（适用于 …；不含 …）`；其他记忆用英文标签 ` (applies to …; excludes …)`。已保存的记忆不会被改动。
+- 测试：新增两种标签的单元测试，以及一条英文记忆加一条中文记忆的注入测试。
+
 ## v1.3.4
 
 Somnia 1.3.4 makes the requests sent when Somnia consolidates with a model smaller, without changing the batch size. It also adds an optional separate consolidation model setting. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. Details and measurements: `docs/consolidation-cost.md`.

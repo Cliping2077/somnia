@@ -1457,7 +1457,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     const lines = ['Long-term memory (pinned and profile entries are verbatim; the rest is a summary; use the memory tool to search for more):']
     let used = lines[0].length
     const push = (label, entry) => {
-      const line = `- [${label}/${entry.section}] ${entry.text}${whenLine(entry.when)}${scopeLine(entry.scope)}${freshnessStamp(entry)}`
+      const line = `- [${label}/${entry.section}] ${entry.text}${whenLine(entry.when)}${scopeLine(entry.scope, entry.text)}${freshnessStamp(entry)}`
       if (used + line.length > INJECT_MAX_CHARS) return false
       lines.push(line)
       used += line.length + 1
@@ -1483,7 +1483,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
     const body = [redactSecrets(readIndex(path.join(paths.dir, 'memory'))), '', '---', '']
     for (const entry of data.entries) {
       body.push('## ' + entry.section + ' · ' + entry.id, '', entry.text, '')
-      if (entry.scope) body.push('scope: ' + scopeLine(entry.scope).replace(/[()]/g, ''), '')
+      if (entry.scope) body.push('scope: ' + scopeLine(entry.scope, entry.text).replace(/[()]/g, '').trim(), '')
       if (entry.source && entry.source.quote) body.push('> ' + entry.source.quote, '')
       body.push('---', '')
     }
@@ -1511,7 +1511,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
         const excluded = normalizeText(entry.scope?.excludes).toLowerCase()
         return normalizeText(entry.scope?.object).toLowerCase() === scopeKey
           && (!excluded || !scopeKey.includes(excluded))
-          && !/<!--\s*somnia:(start|end)\s*-->/i.test(entry.text + scopeLine(entry.scope))
+          && !/<!--\s*somnia:(start|end)\s*-->/i.test(entry.text + scopeLine(entry.scope, entry.text))
       })
     const blockLines = [
       '<!-- somnia:start -->',
@@ -1525,7 +1525,7 @@ export function createSomnia({ dir = resolveSomniaDir(), generate, now = Date.no
       const title = { feedback: '### Corrections & Do-Not-Repeat Guardrails', preferences: '### Standing Preferences', procedures: '### Verified Workflows & Fixes', lessons: '### Lessons' }[sec]
       blockLines.push(title)
       for (const entry of group) {
-        blockLines.push(`- ${entry.text}${scopeLine(entry.scope)}${freshnessStamp(entry)}`)
+        blockLines.push(`- ${entry.text}${scopeLine(entry.scope, entry.text)}${freshnessStamp(entry)}`)
       }
       blockLines.push('')
     }
