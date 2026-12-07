@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## v1.3.6
+
+Somnia 1.3.6 fixes a hook injection miss: memories saved through the default MCP server (no `--workspace`) were invisible to Claude Code and Codex hooks, because those hooks are bound to the project directory. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters.
+
+### English
+
+- Fix: a bound hook or MCP server now still sees this host's memories that have no workspace, and a default MCP server (no `--workspace`) can see this host's project-scoped memories. Memories that are scoped to a different project stay hidden. The default `install --hooks` path is affected: Claude Code always sends the project `cwd` on `UserPromptSubmit`, while the installer does not pass `--workspace` to the MCP server, so "ask the agent to remember" was stored without a workspace and the hook returned `{}`. Stored memories are not rewritten.
+- Tests: injection of an unscoped MCP memory into a project hook, isolation between two projects, and an end-to-end Claude Code `UserPromptSubmit` payload (including `cwd`).
+
+### 简体中文
+
+- 修复：带工作区绑定的钩子或 MCP 服务，现在仍能看到本客户端下没有工作区的记忆；默认安装的 MCP 服务（没有 `--workspace`）也能看到本客户端下按项目分舱的记忆。属于其他项目的记忆仍然隐藏。默认的 `install --hooks` 会受影响：Claude Code 在 `UserPromptSubmit` 时总会带上项目目录 `cwd`，而安装器不会给 MCP 服务加上 `--workspace`，所以“让助手记住一件事”存下来的记忆没有工作区，钩子只能返回 `{}`。已保存的记忆不会被改写。
+- 测试：把没有工作区的 MCP 记忆注入项目钩子、两个项目之间的隔离，以及带 `cwd` 的 Claude Code `UserPromptSubmit` 完整载荷。
+
 ## v1.3.5
 
 Somnia 1.3.5 fixes the label that follows an injected memory. It was always written in Chinese ("（适用于 …）"), even for English memories. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters.

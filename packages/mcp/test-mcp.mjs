@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { STATUSLINE_URI, createMcpServer, serveStdio, writeHostActivity } from './index.js'
+import { createSomnia } from './core.js'
 
 const hookScript = fileURLToPath(new URL('./hook-runner.js', import.meta.url))
 
@@ -245,4 +246,59 @@ test('real MCP stdio keeps a note private until locally shared and stops sharing
   assert.equal(JSON.parse(run(['unshare', saved.id])).changed, true)
   assert.deepEqual(action('codex', workspace, { action: 'list' }), [])
   assert.equal(action('dsh', workspace, { action: 'list' })[0].id, saved.id)
+})
+
+
+test('Claude Code hook with cwd injects unscoped MCP memories and same-project memories, not another project\'s', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'somnia-hook-cwd-'))
+  const project = path.join(dir, 'my-project')
+  const other = path.join(dir, 'other-project')
+  fs.mkdirSync(project)
+  fs.mkdirSync(other)
+  const runHook = (cwd, prompt, event = 'UserPromptSubmit') => execFileSync(process.execPath, [hookScript, '--host', 'claude', '--dir', dir, '--event', event], {
+    input: JSON.stringify({
+      session_id: 'abc123',
+      transcript_path: path.join(dir, 'transcript.jsonl'),
+      cwd,
+      permission_mode: 'default',
+      hook_event_name: event,
+      ...(event === 'SessionStart' ? { source: 'startup' } : {}),
+      ...(prompt ? { prompt } : {}),
+    }),
+    encoding: 'utf8',
+  })
+
+  // Empty store: Claude Code's UserPromptSubmit payload yields no context.
+  assert.deepEqual(JSON.parse(runHook(project, 'Add a stats module and get the dependencies installed')), {})
+
+  // Default MCP install: bound to the host, no --workspace. This is how "ask the agent to remember" is stored.
+  const mcp = createSomnia({ dir, access: { host: 'claude' } })
+  const prettier = 'Always format code with Prettier before committing.'
+  await mcp.action({ action: 'save', kind: 'preference', text: prettier, scope: { object: 'formatting', situation: 'before git commit' } })
+
+  const afterMcp = JSON.parse(runHook(project, 'Please commit the formatting changes'))
+  assert.match(afterMcp.hookSpecificOutput.additionalContext, /Prettier/)
+  assert.equal(afterMcp.hookSpecificOutput.hookEventName, 'UserPromptSubmit')
+
+  // Capture + consolidate in one project (the hook stamps the cwd as the workspace).
+  const hookA = createSomnia({ dir, access: { host: 'claude', scope: project } })
+  const hookB = createSomnia({ dir, access: { host: 'claude', scope: other } })
+  await hookA.action({ action: 'save', kind: 'preference', text: 'This project uses pnpm. Never run npm or npx.', scope: { object: 'package manager' } })
+  await hookB.action({ action: 'save', kind: 'preference', text: 'This project uses yarn.', scope: { object: 'package manager' } })
+
+  const inA = JSON.parse(runHook(project, 'Add a stats module and get the dependencies installed'))
+  assert.match(inA.hookSpecificOutput.additionalContext, /pnpm/)
+  assert.match(inA.hookSpecificOutput.additionalContext, /Prettier/)
+  assert.doesNotMatch(inA.hookSpecificOutput.additionalContext, /yarn/)
+
+  const inB = JSON.parse(runHook(other, 'Add a stats module and get the dependencies installed'))
+  assert.match(inB.hookSpecificOutput.additionalContext, /yarn/)
+  assert.match(inB.hookSpecificOutput.additionalContext, /Prettier/)
+  assert.doesNotMatch(inB.hookSpecificOutput.additionalContext, /pnpm/)
+
+  const start = JSON.parse(runHook(project, undefined, 'SessionStart'))
+  assert.match(start.hookSpecificOutput.additionalContext, /pnpm/)
+  assert.equal(start.hookSpecificOutput.hookEventName, 'SessionStart')
+
+  fs.rmSync(dir, { recursive: true, force: true })
 })
