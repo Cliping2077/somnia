@@ -1,30 +1,30 @@
 # Changelog / 更新日志
 
-## Unreleased
+## v1.3.4
 
-Smaller consolidation requests when Somnia consolidates with a model. Not released yet. Details and measurements: `docs/consolidation-cost.md`.
+Somnia 1.3.4 makes the requests sent when Somnia consolidates with a model smaller, without changing the batch size. It also adds an optional separate consolidation model setting. It is a lockstep version bump of the root package, `@somnia/core`, `@cliping2077/somnia`, and the host adapters. Details and measurements: `docs/consolidation-cost.md`.
 
 ### English
 
-- One consolidation sends up to 120 new excerpts and 30,000 characters (was 60 and 18,000), and the model may return up to 40 operations (was 20). Fewer requests means the instructions and existing memories are sent fewer times.
-- Shorter consolidation instructions with the same rules, and a compact request with the same JSON shape: long ids become short aliases that are mapped back before writing, repeated date stamps and capture times are sent once, verbatim repeats at the same date are sent once, and long pasted log runs are shortened in the request only. Stored excerpts are unchanged and quotes are still checked against them.
+- Shorter consolidation instructions with the same rules, and a compact request with the same JSON shape: long ids become short aliases that are mapped back before writing, repeated date stamps and capture times are sent once, verbatim repeats at the same date are sent once, and long pasted log or stack-trace runs are shortened in the request only. Stored excerpts are unchanged and quotes are still checked against them. Batch limits stay as in 1.3.3 (60 excerpts, 18,000 characters, 20 operations).
 - Triage: pure small talk and pasted tool output with almost no prose are left out of consolidation requests. Instructions and corrections are always kept. Left-out excerpts stay stored and searchable.
-- Idle batching: a background consolidation with fewer than 30 new excerpts (and under 6,000 characters) waits for more, unless an instruction or correction is pending, the oldest excerpt has waited 6 hours, or you start it yourself. Waiting excerpts are already searchable.
+- Idle batching: a background consolidation with fewer than 30 new excerpts (and under 6,000 characters) waits for more, unless an instruction or correction is pending, the oldest excerpt has waited 6 hours, or you start it yourself. Waiting excerpts are already searchable; consolidated memories from them arrive later.
 - Optional consolidation model, off by default: `SOMNIA_CONSOLIDATION_MODEL` for `--provider env` (falls back to `SOMNIA_MODEL`, then the provider default), sent as an advisory hint with `--sampling`; `consolidationModel` for the DSH plugin.
-- Fix: a message starting with "Remember:" was treated as a speaker label and its instruction was missed by the idle surprise gate.
-- On the LoCoMo held-out set (3 conversations, 12 questions, DeepSeek, same day) consolidation used 152,279 input and 43,693 output tokens versus 342,157 and 56,360 for 1.3.3. The LLM judge scored 7 of 12 for both. Fewer memories were written and fewer gold evidence turns were cited by a memory (315 of 436 versus 349 of 436). 12 questions is too small a sample to show small quality differences.
-- Evaluation: `eval/deepseek-pilot.mjs` gains `--arms`, `--case`, cache-hit token counts and per-conversation memory statistics.
+- Fix: a message starting with "Remember:" was treated as a speaker label, so the idle surprise gate could miss the instruction.
+- Dream Journal: the Consolidate button now says "Consolidate with model" when a model is configured and "Consolidate locally" when not.
+- Measured on a small LoCoMo held-out set (3 conversations, 1,967 turns, 436 labeled evidence turns, 12 questions, one DeepSeek model, one run each, on 6 December 2026): consolidation input 237,036 tokens versus 342,157 for 1.3.3 (about 31% fewer); output 48,998 versus 56,360; end-to-end 24,371 versus 33,750 tokens per question. The LLM judge scored 8 of 12 versus 7 of 12, which is within what one question can change. Labeled evidence cited by a memory was 347 of 436 versus 349 of 436, and 318 memories were written versus 341. With so few questions this does not show a quality difference in either direction.
+- Evaluation: `eval/deepseek-pilot.mjs` gains `--arms`, `--case`, cache-hit token counts and per-conversation memory statistics; `eval/consolidation-cost.mjs` reports a token breakdown of the would-be requests.
 
 ### 简体中文
 
-- 一次整理最多发送 120 条新片段、30,000 字符（原来 60 条、18,000 字符），模型每次最多可以返回 40 个操作（原来 20 个）。请求次数少了，说明文字和现有记忆也就少发几次。
-- 更短的整理说明（规则不变），以及结构不变但更紧凑的请求：长 id 换成短别名，写入前换回；重复的日期和记录时间只发一次；同一日期下逐字重复的片段只发一次；大段粘贴的日志只在请求里缩短。保存的片段不变，引用仍然对照原文校验。
+- 更短的整理说明（规则不变），以及结构不变但更紧凑的请求：长 id 换成短别名，写入前换回；重复的日期和记录时间只发一次；同一日期下逐字重复的片段只发一次；大段粘贴的日志或堆栈只在请求里缩短。保存的片段不变，引用仍然对照原文校验。批次大小和 1.3.3 一样（60 条、18,000 字符、20 个操作）。
 - 预先筛选：只有客套话的消息、几乎没有文字的工具输出，不放进整理请求。指令和纠正一律保留。没放进请求的片段仍然保存、仍可搜索。
-- 空闲时攒够再整理：后台整理时，新片段少于 30 条（且不到 6,000 字符）就先等一等；有待处理的指令或纠正、最早的片段已等 6 小时、或者你手动整理时，立即整理。等待中的片段已经可以搜索。
+- 空闲时攒够再整理：后台整理时，新片段少于 30 条（且不到 6,000 字符）就先等一等；有待处理的指令或纠正、最早的片段已等 6 小时、或者你手动整理时，立即整理。等待中的片段已经可以搜索，整理好的记忆晚一点出现。
 - 可选的整理专用模型（默认关闭）：`--provider env` 用 `SOMNIA_CONSOLIDATION_MODEL`（没设置时依次用 `SOMNIA_MODEL` 和服务商默认模型），`--sampling` 时作为建议发给客户端；DSH 插件用 `consolidationModel` 选项。
-- 修复：以 "Remember:" 开头的消息会被当成说话人标签，空闲时的意外度闸门因此漏看了这条指令。
-- 在 LoCoMo 留出集上（3 段对话、12 道题、DeepSeek、同一天运行），整理用了 152,279 输入 token 和 43,693 输出 token，1.3.3 是 342,157 和 56,360。LLM 评判两者都答对 7/12。写入的记忆更少，被记忆引用的标注证据也更少（436 条中 315 条，1.3.3 是 349 条）。12 道题样本太小，看不出细小的质量差别。
-- 评测：`eval/deepseek-pilot.mjs` 新增 `--arms`、`--case`、缓存命中 token 统计和每段对话的记忆统计。
+- 修复：以 "Remember:" 开头的消息会被当成说话人标签，空闲时的意外度闸门因此可能漏看这条指令。
+- 梦境手账：配置了模型时按钮显示"用模型整理"，没有配置时显示"整理本地记忆"。
+- 在一组很小的 LoCoMo 留出集上测量（3 段对话、1,967 轮、436 条标注证据轮、12 道题、同一个 DeepSeek 模型、各跑一次，2026 年 12 月 6 日）：整理输入 237,036 token，1.3.3 是 342,157（约少 31%）；输出 48,998，1.3.3 是 56,360；每道题端到端 24,371 token，1.3.3 是 33,750。LLM 评判答对 8/12，1.3.3 是 7/12，差别在一道题能改变的范围内。被记忆引用的标注证据是 436 条中 347 条，1.3.3 是 349 条；写入的记忆 318 条，1.3.3 是 341 条。题目太少，看不出任何方向的质量差别。
+- 评测：`eval/deepseek-pilot.mjs` 新增 `--arms`、`--case`、缓存命中 token 统计和每段对话的记忆统计；`eval/consolidation-cost.mjs` 输出整理请求的 token 构成。
 
 ## v1.3.3
 
