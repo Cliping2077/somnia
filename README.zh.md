@@ -2,6 +2,9 @@
 
 ### 你上周告诉 AI 编程助手的话，这周它就忘了。Somnia 帮你在本地记住。
 
+<p align="center"><img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="560" /></p>
+<p align="center"><sub>助手闲着的时候，Somnia 在后台整理记忆，客户端里会显示它在打盹；你一打字它就醒。</sub></p>
+
 有些项目规矩只存在于对话里：“我们用 pnpm，不用 npm”“别手改生成的文件”。Somnia 在你说的时候就把它们记下来，连同原话一起存在你电脑上的文件夹里，之后的会话里再交还给助手。不需要你另外写一份规矩文件，也不用费心维护。
 
 ```sh
@@ -84,8 +87,6 @@ Claude Code 插件市场：
 ## Somnia 是什么
 
 Somnia 是给 Claude Code、Codex、Gemini CLI 等 AI 编程助手用的长期记忆。记忆保存在你电脑上的文件夹里，每条整理后的记忆都附着它来源的那句对话原文，你可以在本地的《梦境手账》里查看、共享或删除。“睡眠”只是名字：指助手空闲时（默认 10 分钟）对记忆做整理，Somnia 不是睡眠健康类应用。助手空闲时，支持的客户端会在自己的界面里显示一个小小的睡眠标记，一敲键盘就立刻醒来。
-
-<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="DeepSeek Harness、Claude、Codex、Gemini 与通用 Somnia 睡眠指示器动画" width="640" />
 
 ## 隐私与数据流向
 

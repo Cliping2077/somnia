@@ -2,6 +2,9 @@
 
 ### Your AI coding agent forgets what you told it last week. Somnia remembers it, locally.
 
+<p align="center"><img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="560" /></p>
+<p align="center"><sub>While your agent is idle, Somnia tidies its memories in the background, and the client shows it napping. Type anything and it wakes up.</sub></p>
+
 Some of your project's rules only ever exist in conversation: "we use pnpm, never npm", "don't hand-edit the generated files". Somnia captures them as you say them, keeps them in a folder on your computer with the quote they came from, and puts them back in front of the agent in later sessions. There is no rules file to write or keep up to date.
 
 ```sh
@@ -84,8 +87,6 @@ Any MCP client that runs local stdio servers, from npm ([`@cliping2077/somnia`](
 ## What Somnia is
 
 Somnia is long-term memory for AI coding agents such as Claude Code, Codex, and Gemini CLI. It keeps memories in a folder on your computer, ties each consolidated memory to a quote from the conversation it came from, and lets you review, share, or remove them in a local journal. "Sleep" is only a name: it means consolidating memories while the agent is idle (10 minutes by default). Somnia is not a sleep-health app. While the agent is idle, supported clients show a small sleeping indicator in their own interface, and typing wakes it at once.
-
-<img src="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif" alt="Animated Somnia sleep indicators across DeepSeek Harness, Claude, Codex, Gemini, and Universal" width="640" />
 
 ## Privacy and data flow
 
