@@ -126,7 +126,7 @@ try {
   let k = 0
   const snap = async (state, dur) => { await fr.evaluate(`draw(${JSON.stringify(state)})`); await sleep(60); const f = path.join(WORK, `f${String(k++).padStart(3, '0')}.png`); await fr.png(f); frames.push({ f, dur }) }
   const cap1 = { n: '1', cap: 'Session 1 · You tell your agent a rule' }
-  const cap2 = { n: '2', cap: 'Idle for a while: Somnia turns it into a memory, with your words as proof' }
+  const cap2 = { n: '2', cap: 'After idle time or one click: it becomes a memory, with your words as proof' }
   const cap3 = { n: '3', cap: 'Session 2, a week later: the memory is already in the agent\'s context' }
   const t1 = '~/tasklet · Monday'
   const t2 = '~/tasklet · a week later'
