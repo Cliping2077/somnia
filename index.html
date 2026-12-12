@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="description" content="Somnia v1.3.0 — Sleep-stage long-term memory for AI agents across Claude Code, DeepSeek Harness, OpenAI Codex, Google Gemini, and MCP. Consolidates memories while idle and wakes with Instant Wake.">
+<meta name="description" content="Somnia — Sleep-stage long-term memory for AI agents across Claude Code, Codex, Gemini CLI, Cursor, Windsurf and DeepSeek Harness via MCP or native adapters. Consolidates memories while idle and wakes with Instant Wake.">
 <meta name="author" content="Cliping2077">
 <meta name="theme-color" content="#050611">
 <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://cliping2077.github.io/somnia/">
 <meta property="og:image" content="https://cliping2077.github.io/somnia/somnia-sleep-demo.gif">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Somnia v1.3.0 — Sleep-Stage Memory for AI Agents">
+<meta name="twitter:title" content="Somnia — Sleep-Stage Memory for AI Agents">
 <meta name="twitter:description" content="Native sleep-stage consolidation, Instant Wake, and Dream Journal across Claude, DeepSeek, Codex, Gemini & MCP.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23090b1d'/%3E%3Cpath d='M21.8 19.6A8.5 8.5 0 0 1 12.4 10.2a8.5 8.5 0 1 0 9.4 9.4Z' fill='%23c4b5fd'/%3E%3Ccircle cx='21.5' cy='10.5' r='1.5' fill='%23fde68a'/%3E%3C/svg%3E">
 <title>Somnia — Sleep-Stage Memory for AI Agents</title>
@@ -738,7 +738,7 @@ html, body {
   <p class="whisper-quote" id="whisper-quote" title="Tap for another sleep murmur">“Mmm… snot bubble intact… locked your 2 a.m. vent in the drawer so screen-share stays safe…”</p>
   <div class="whisper-actions">
     <button type="button" class="whisper-chip" id="whisper-copy" data-copied="false">⎘ Copy npx install</button>
-    <a class="whisper-chip" id="whisper-zip" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip">↓ Offline .zip</a>
+    <a class="whisper-chip" id="whisper-zip" href="https://github.com/Cliping2077/somnia/releases/latest/download/somnia-multi-client.zip">↓ Offline .zip</a>
   </div>
   <span class="whisper-tail" aria-hidden="true"></span>
 </aside>
@@ -747,7 +747,7 @@ html, body {
 <div class="site-backdrop" id="site-backdrop" data-open="false" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
   <div class="site-sheet">
     <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">×</button>
-    <p class="sheet-eyebrow" id="sheet-eyebrow">SOMNIA · V1.3.0 · SLEEP-STAGE MEMORY</p>
+    <p class="sheet-eyebrow" id="sheet-eyebrow">SOMNIA · SLEEP-STAGE MEMORY</p>
     <h1 class="sheet-title" id="sheet-title">Where AI memory grows while your agent sleeps.</h1>
     <p class="sheet-lead" id="sheet-lead">After 10 minutes of idle time, Somnia quietly enters sleep inside your host’s native thinking slot—distilling scattered turns into scoped, quote-verified memories and waking with Instant Wake the instant you type.</p>
     <div class="sheet-cmd-box">
@@ -770,8 +770,8 @@ html, body {
     </div>
     <div class="sheet-footer">
       <div class="sheet-links">
-        <a class="whisper-chip" id="sheet-dl-multi" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip">↓ Multi-Client .zip</a>
-        <a class="whisper-chip" id="sheet-dl-dsh" href="https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip">↓ DeepSeek DSH .zip</a>
+        <a class="whisper-chip" id="sheet-dl-multi" href="https://github.com/Cliping2077/somnia/releases/latest/download/somnia-multi-client.zip">↓ Multi-Client .zip</a>
+        <a class="whisper-chip" id="sheet-dl-dsh" href="https://github.com/Cliping2077/somnia/releases/latest/download/somnia-dsh.zip">↓ DeepSeek DSH .zip</a>
       </div>
       <span class="sheet-legal" id="sheet-legal">© 2026 Cliping2077 · MPL-2.0 Core / MIT Adapters</span>
     </div>
@@ -785,15 +785,15 @@ html, body {
 
 <script>
 (() => {
-  const DSH_ZIP = 'https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-dsh-v1.3.0.zip'
-  const MULTI_ZIP = 'https://github.com/Cliping2077/somnia/releases/download/v1.3.0/somnia-multi-client-v1.3.0.zip'
+  const DSH_ZIP = 'https://github.com/Cliping2077/somnia/releases/latest/download/somnia-dsh.zip'
+  const MULTI_ZIP = 'https://github.com/Cliping2077/somnia/releases/latest/download/somnia-multi-client.zip'
 
   const I18N = {
     zh: {
       htmlLang: 'zh-CN',
       title: 'Somnia — AI 睡眠期长期记忆系统',
       aboutBtn: '安装 · 概览',
-      sheetEyebrow: 'SOMNIA · V1.3.0 · 睡眠期长期记忆官网',
+      sheetEyebrow: 'SOMNIA · 睡眠期长期记忆官网',
       sheetTitle: 'AI 安静入睡时，记忆才真正开始生长。',
       sheetLead: '闲置 10 分钟后在 Claude、DeepSeek、Codex、Gemini 与 MCP 原生思考位轻声入睡，把散乱对话去噪蒸馏为带原文出处的分舱记忆；一敲键盘即刻秒醒（Instant Wake）。',
       sheetCopy: '⎘ 复制',
@@ -879,7 +879,7 @@ html, body {
       htmlLang: 'en',
       title: 'Somnia — Sleep-Stage Memory for AI Agents',
       aboutBtn: 'Overview',
-      sheetEyebrow: 'SOMNIA · V1.3.0 · SLEEP-STAGE MEMORY',
+      sheetEyebrow: 'SOMNIA · SLEEP-STAGE MEMORY',
       sheetTitle: 'Where AI memory grows while your agent sleeps.',
       sheetLead: 'After 10 minutes idle, Somnia rests inside Claude, DeepSeek, Codex, Gemini & MCP native thinking slots—distilling sessions into scoped, cited memories with Instant Wake.',
       sheetCopy: '⎘ Copy',
